@@ -1,20 +1,19 @@
 diff --git a/port/engine/src/lib.rs b/port/engine/src/lib.rs
+index 87b0cdd..2d143ae 100644
 --- a/port/engine/src/lib.rs
 +++ b/port/engine/src/lib.rs
-@@ -398,6 +398,12 @@ impl Engine {
-             compatible_surface: None,
-         }))?;
+@@ -475,6 +475,10 @@ impl Engine {
+         };
+         let adapter = adapters.swap_remove(chosen);
          let info = adapter.get_info();
-+        anyhow::ensure!(adapter.get_downlevel_capabilities().flags.contains(wgpu::DownlevelFlags::COMPUTE_SHADERS),
-+            "The selected graphics adapter does not support compute shaders");
 +        anyhow::ensure!(info.device_type != wgpu::DeviceType::Cpu
 +            || std::env::var("NTSCRT_ALLOW_SOFTWARE").as_deref() == Ok("1")
 +            || std::env::var("LIBGL_ALWAYS_SOFTWARE").as_deref() == Ok("1"),
 +            "Software graphics require explicit NTSCRT_ALLOW_SOFTWARE=1");
-         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
-             label: Some("ntscrt-engine"),
-             required_features: wgpu::Features::empty(),
-@@ -545,6 +551,21 @@ impl Engine {
+         if let Ok(mut in_use) = ADAPTER_IN_USE.lock() {
+             *in_use = Some(info.clone());
+         }
+@@ -625,6 +629,21 @@ impl Engine {
      /// `digital_in_background` is on.
      pub const DIGITAL_BACKGROUND_ABOVE: i64 = 6;
  

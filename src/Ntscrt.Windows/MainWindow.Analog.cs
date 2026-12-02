@@ -27,16 +27,22 @@ public partial class MainWindow
         ReceptionEnabled.IsChecked = settings?.Reception == true;
         BuildAnalogGroup(TapeControls, "Tape", AnalogCatalog.Current.Tapes);
         BuildAnalogGroup(DeckControls, "Deck", AnalogCatalog.Current.Decks);
-        BuildAnalogGroup(ReceptionControls, "Reception");
+        BuildAnalogGroup(ReceptionControls, "Reception", AnalogCatalog.Current.Connections);
     }
 
     private void BuildAnalogGroup(StackPanel panel, string group, AnalogCondition[]? conditions = null)
     {
         panel.Children.Clear();
+        var reception = group == "Reception";
         ComboBox? picker = null;
         if (conditions != null)
         {
             picker = new ComboBox { Margin = new Thickness(0, 4, 0, 10) };
+            if (reception)
+            {
+                panel.Children.Add(EffectLabel("Connection"));
+                Localization.BindEffectText(picker, System.Windows.Automation.AutomationProperties.NameProperty, "Connection");
+            }
             var custom = new ComboBoxItem();
             custom.SetResourceReference(ContentControl.ContentProperty, "DigitalCustomLabel");
             picker.Items.Add(custom);
@@ -60,6 +66,7 @@ public partial class MainWindow
         }
 
         var conditionKeys = conditions?.FirstOrDefault()?.Values;
+        var rfAdjustments = new List<StackPanel>();
         string? section = null;
         foreach (var parameter in AnalogCatalog.Current.Parameters.Where(p => p.Group == group))
         {
@@ -69,11 +76,19 @@ public partial class MainWindow
                 if (section != null) panel.Children.Add(EffectLabel(section));
             }
             var control = new StackPanel();
+            if (parameter.IsRfAdjustment)
+            {
+                control.IsEnabled = _analogValues["rf"] == 1;
+                ToolTipService.SetShowOnDisabled(control, true);
+                rfAdjustments.Add(control);
+            }
             Localization.BindEffectText(control, ToolTipProperty, parameter.Help);
             panel.Children.Add(control);
             AddAnalogControl(control, parameter, value =>
             {
                 _analogValues[parameter.Id] = value;
+                if (parameter.Id == "rf")
+                    foreach (var adjustment in rfAdjustments) adjustment.IsEnabled = value == 1;
                 if (picker != null && conditionKeys?.ContainsKey(parameter.Id) == true) picker.SelectedIndex = 0;
                 Schedule();
             });
@@ -136,7 +151,8 @@ public partial class MainWindow
             default:
                 var factor = parameter.Percent ? 100 : 1;
                 var unit = parameter.Percent ? "%" : parameter.Unit;
-                AddSlider(panel, parameter.Label, parameter.Min * factor, parameter.Max * factor, value * factor,
+                var label = parameter.Id == "rf_color" ? "RF color" : parameter.Label;
+                AddSlider(panel, label, parameter.Min * factor, parameter.Max * factor, value * factor,
                     parameter.Percent ? 1 : 0.1, v => change(v / factor), effectText: true,
                     suffix: unit.Length == 0 ? "" : $" ({unit})");
                 break;

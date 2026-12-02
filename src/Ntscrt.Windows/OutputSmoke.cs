@@ -85,6 +85,7 @@ internal static class OutputSmoke
 
         using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(2));
         var token = timeout.Token;
+        await MainWindow.CheckOutputChoicesAsync(directory, Check, token);
         var tallSource = Solid(1904, 2544);
         var aperture = (await pipeline.RenderAsync(tallSource, settings with
         {

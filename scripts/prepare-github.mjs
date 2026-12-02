@@ -23,6 +23,7 @@ for(const directory of ['src/Ntscrt.Windows','src/Ntscrt.Windows/UpstreamLooks',
  for(const file of fs.readdirSync(path.join(root,directory)))if(/\.(cs|xaml|csproj|ps1|mjs|json)$/.test(file)&&fs.statSync(path.join(root,directory,file)).isFile())copy(directory+'/'+file);
 for(const file of ['src/Ntscrt.Windows/TapeTube.ico','src/Ntscrt.Windows/TapeTube.png'])copy(file);
 for(const file of ['native/Cargo.toml','native/Cargo.lock','native/src/lib.rs','docs/screenshot.jpg','docs/shader-license-audit.json','docs/shader-license-evidence.json','docs/librashader-release-evidence.json'])copy(file);
+for(const file of ['host.c','upstream.json','vendor/PAL-CRT/LICENSE','vendor/PAL-CRT/pal.c','vendor/PAL-CRT/pal.h','vendor/PAL-CRT/pal_core.c','vendor/PAL-CRT/pal_core.h'])copy('native/pal/'+file);
 function copyCore(directory){for(const entry of fs.readdirSync(path.join(root,directory),{withFileTypes:true})){
  const relative=directory+'/'+entry.name;
  if(entry.isDirectory()){if(!['upstream','bin','obj','target'].includes(entry.name))copyCore(relative);}

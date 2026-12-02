@@ -2,7 +2,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
@@ -26,13 +25,17 @@ public partial class MainWindow : Window
     private string? _controlsShader;
     private string? _controlsRenderer;
 
-    public MainWindow()
+    public MainWindow() : this(PersonalLookLibrary.Folder) { }
+
+    private MainWindow(string personalLookFolder)
     {
+        _personalLookFolder = personalLookFolder;
         InitializeComponent();
         DpiChanged += (_, _) => Dispatcher.InvokeAsync(UpdatePreviewNavigationLayout, System.Windows.Threading.DispatcherPriority.Loaded);
         Mp4LoopChoice.ItemsSource = Enumerable.Range(1, VideoExporter.MaxLoops).Select(count => $"{count}×");
         Mp4LoopChoice.SelectedIndex = 0;
         InitializeLanguage();
+        RefreshOutputChoices();
         InitializeUpdates();
         _debounce.Tick += async (_, _) => { _debounce.Stop(); await Render(); };
         _prepareTimer.Tick += (_, _) => _preparation = PreparePreviewAsync();
@@ -41,6 +44,8 @@ public partial class MainWindow : Window
         {
             InitializeDigital();
             RestoreAnalog(null);
+            RestorePal(null);
+            RestoreSound(null);
             InitializeScreenLoop();
             _ntsc = NtscProcessor.Defaults(); _schema = NtscProcessor.Schema();
             foreach (var (name, path) in Components.AvailableShaderPresets())
@@ -50,6 +55,7 @@ public partial class MainWindow : Window
             }
             if (_shaders.Count == 0) throw new FileNotFoundException(Localization.T("Die CRT-Shader fehlen. Bitte scripts/setup.ps1 ausführen."));
             ShaderChoice.SelectedIndex = 0;
+            InitializeCrtProfiles();
             BuildNtscControls();
             InitializeCrop();
             RefreshEffectAvailability();
@@ -71,8 +77,8 @@ public partial class MainWindow : Window
 
     private HistoricalDisplay SelectedHistoricalDisplay =>
         (HistoricalDisplay)Math.Max(0, HistoricalDisplayChoice?.SelectedIndex ?? 0);
-    private bool KinescopeActive => FilmCaptureChoice?.SelectedIndex == 1;
-    private bool HistoricalDisplayActive => _importedLook == null && (SelectedHistoricalDisplay != HistoricalDisplay.None || KinescopeActive);
+    private FilmCapture SelectedFilm => (FilmCapture)Math.Max(0, FilmCaptureChoice?.SelectedIndex ?? 0);
+    private bool HistoricalDisplayActive => _importedLook == null && (SelectedHistoricalDisplay != HistoricalDisplay.None || SelectedFilm != FilmCapture.None);
 
     private void HistoricalDisplayChanged(object sender, SelectionChangedEventArgs e)
     {
@@ -87,8 +93,8 @@ public partial class MainWindow : Window
         var shaderAvailable = SelectedHistoricalDisplay == HistoricalDisplay.None;
         CrtCard.IsEnabled = shaderAvailable;
         ScreenLoopPanel.IsEnabled = _importedLook == null && !HistoricalDisplayActive;
-        SnapScanlinesChoice.IsEnabled = !HistoricalDisplayActive;
-        OutputFitChoice.IsEnabled = !HistoricalDisplayActive && OutputChoice.SelectedIndex != 0;
+        SnapScanlinesChoice.IsEnabled = CanSnapOutputToScanlines;
+        OutputFitChoice.IsEnabled = !HistoricalDisplayActive && SelectedOutputMode != OutputSizeMode.Preview;
         var screenLoop = InScreenLoop;
         DigitalPanel.IsEnabled = !screenLoop;
         DigitalPausedHint.Visibility = screenLoop ? Visibility.Visible : Visibility.Collapsed;
@@ -96,7 +102,7 @@ public partial class MainWindow : Window
         WidthChoice.IsEnabled = downscale ?? ((shaderAvailable && CrtEnabled.IsChecked == true) || VcrEnabled.IsChecked == true ||
             ReceptionEnabled.IsChecked == true || DigitalEnabled.IsChecked == true || screenLoop);
         DownscaleMethodChoice.IsEnabled = WidthChoice.IsEnabled;
-        ScaleChoice.IsEnabled = shaderAvailable && downscale != false && CrtEnabled.IsChecked == true && OutputChoice.SelectedIndex == 0;
+        ScaleChoice.IsEnabled = shaderAvailable && downscale != false && CrtEnabled.IsChecked == true && SelectedOutputMode == OutputSizeMode.Preview;
     }
     private int SelectedRetroWidth => int.Parse((string)((ComboBoxItem)WidthChoice.SelectedItem).Content, CultureInfo.InvariantCulture);
     private void OpenDemo(object sender, RoutedEventArgs e) => LoadDemo();
@@ -108,6 +114,7 @@ public partial class MainWindow : Window
         if (_closing) return;
         _source = PixelFrame.TestPattern();
         _output = null;
+        RefreshOutputForSource();
         EmptyHint.Visibility = Visibility.Collapsed;
         RefreshTimeline(); UpdatePreview(); Schedule();
     }
@@ -120,9 +127,10 @@ public partial class MainWindow : Window
     }
     private void ShaderChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!_ready) return;
-        _shaderValues.Clear(); _controlsShader = null; CrtControls.Children.Clear();
-        _keyframeShaderParameters = [];
+        if (!_ready || _syncingCrtProfile) return;
+        _shaderValues.Clear();
+        ResetShaderControls();
+        SyncCrtProfile();
         RefreshKeyframeAvailability();
         Schedule();
     }
@@ -131,7 +139,8 @@ public partial class MainWindow : Window
         var scale = int.Parse((string)((ComboBoxItem)ScaleChoice.SelectedItem).Content, CultureInfo.InvariantCulture);
         if (_importedLook is { } look)
             return new(false, look.Crt, "{}", "", look.RetroWidth, scale, (uint)_frameIndex, [], _outputSettings,
-                DigitalCatalog.Profile, ImportedLook: look, Crop: look.Crop, SnapScanlines: SnapScanlinesChoice.IsChecked == true);
+                DigitalCatalog.Profile, ImportedLook: look, Crop: look.Crop, SnapScanlines: SnapOutputToScanlines,
+                Sound: preview ? null : ActiveSound());
         var shaderName = (string)ShaderChoice.SelectedItem;
         var animation = AnimationPayload(shaderName, preview);
         return new(NtscEnabled.IsChecked == true, SelectedHistoricalDisplay == HistoricalDisplay.None && CrtEnabled.IsChecked == true,
@@ -142,9 +151,10 @@ public partial class MainWindow : Window
             !InScreenLoop && DigitalEnabled.IsChecked == true ? new(_digitalValues) : null,
             VcrEnabled.IsChecked == true || ReceptionEnabled.IsChecked == true ? ReadAnalogSettings() : null,
             InScreenLoop ? new(_screenLoopValues) : null,
-            EffectTimeline: animation, Crop: _sourceCrop, SnapScanlines: !HistoricalDisplayActive && SnapScanlinesChoice.IsChecked == true,
+            EffectTimeline: animation, Crop: _sourceCrop, SnapScanlines: SnapOutputToScanlines,
             DownscaleMethod: SelectedDownscaleMethod, DownscaleEnabled: SelectedDownscaleEnabled,
-            Display: SelectedHistoricalDisplay, Film: KinescopeActive);
+            Display: SelectedHistoricalDisplay, Film: SelectedFilm, Pal: ReadPalSettings(),
+            Sound: preview ? null : ActiveSound());
     }
 
     private async Task Render()
@@ -252,6 +262,7 @@ public partial class MainWindow : Window
             await ClearVideo();
             if (_closing) return;
             _source = source; _output = null; _stillPath = dialog.FileName;
+            RefreshOutputForSource();
             Title = $"{Path.GetFileName(dialog.FileName)} · Tape & Tube";
             EmptyHint.Visibility = Visibility.Collapsed;
             RefreshTimeline(); UpdatePreview(); Schedule();
@@ -359,7 +370,13 @@ public partial class MainWindow : Window
         CrtControls.Children.Clear();
         foreach (var p in parameters)
             AddSlider(CrtControls, p.Label, p.Minimum, p.Maximum, _shaderValues.GetValueOrDefault(p.Name, p.Initial), p.Step,
-                v => { _shaderValues[p.Name] = (float)v; Schedule(); });
+                v =>
+                {
+                    _shaderValues[p.Name] = (float)v;
+                    SyncCrtProfile();
+                    Schedule();
+                });
+        SyncCrtProfile();
     }
 
     private void SavePreset(object sender, RoutedEventArgs e)
@@ -376,19 +393,31 @@ public partial class MainWindow : Window
                 Status.Text = Localization.T("Preset gespeichert.");
                 return;
             }
-            var analog = ReadAnalogSettings();
-            var saveAnalog = analog.Active || AnalogCatalog.Current.Parameters.Any(p => analog.Values[p.Id] != p.Default);
-            var track = _effectTimeline.Enabled || _effectTimeline.Keys.Length > 0 ? _effectTimeline : null;
-            var version = _sourceCrop != null ? 5 : track != null ? 4 : saveAnalog ? 3 : _renderer == "legacy-v1" ? 1 : 2;
-            File.WriteAllText(dialog.FileName, JsonSerializer.Serialize(new LookPreset("tape-and-tube", version, NtscEnabled.IsChecked == true, CrtEnabled.IsChecked == true,
-                (string)ShaderChoice.SelectedItem, SelectedRetroWidth, Settings().Scale, _ntsc, new(_shaderValues), _outputSettings,_renderer,
-                DigitalEnabled.IsChecked==true?new(_digitalValues):null, saveAnalog ? analog : null, track, _sourceCrop,
-                SelectedDownscaleMethod, SelectedDownscaleEnabled, Display: SelectedHistoricalDisplay, Film: KinescopeActive),
-                new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(dialog.FileName, CaptureLook(includeGeometry: true).ToJson());
             Status.Text = Localization.T("Preset gespeichert.");
         }
         catch (Exception ex) { Error(ex); }
     }
+
+    private LookPreset CaptureLook(bool includeGeometry)
+    {
+        var analog = ReadAnalogSettings();
+        var saveAnalog = analog.Active || AnalogCatalog.Current.Parameters.Any(p => analog.Values[p.Id] != p.Default);
+        var track = _effectTimeline.Enabled || _effectTimeline.Keys.Length > 0 ? _effectTimeline : null;
+        var pal = ReadPalSettings();
+        var loop = InScreenLoop ? new ScreenLoopPreset(ScreenLoopPreset.PresetKind, 2, new(_screenLoopValues), _screenLoopSeconds) : null;
+        var renderer = pal != null || loop != null ? DigitalCatalog.Profile : _renderer;
+        var crop = includeGeometry ? _sourceCrop : null;
+        var version = crop != null ? 5 : track != null ? 4 : saveAnalog ? 3 : renderer == "legacy-v1" ? 1 : 2;
+        return new("tape-and-tube", version, NtscEnabled.IsChecked == true, CrtEnabled.IsChecked == true,
+            (string)ShaderChoice.SelectedItem, SelectedRetroWidth, Settings().Scale, (JsonObject)_ntsc.DeepClone(),
+            new(_shaderValues), includeGeometry ? _outputSettings : null, renderer, DigitalEnabled.IsChecked == true ? new(_digitalValues) : null,
+            saveAnalog ? analog : null, track, crop, SelectedDownscaleMethod, SelectedDownscaleEnabled, Display: SelectedHistoricalDisplay,
+            Film: SelectedFilm == FilmCapture.Kinescope, Capture: SelectedFilm == FilmCapture.Kinetoscope ? SelectedFilm : FilmCapture.None,
+            Pal: pal, Sound: SoundProfileChoice.SelectedIndex == SoundFollowLook ? null : SelectedSound(SoundProfileChoice.SelectedIndex),
+            ScreenLoop: loop);
+    }
+
     private void LoadPreset(object sender, RoutedEventArgs e)
     {
         if (!_ready) return;
@@ -396,7 +425,7 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog(this) != true) return;
         try
         {
-            if (new FileInfo(dialog.FileName).Length > 1_000_000) throw new InvalidDataException(Localization.T("Preset ist zu groß."));
+            if (new FileInfo(dialog.FileName).Length > LookPreset.MaxFileBytes) throw new InvalidDataException(Localization.T("Preset ist zu groß."));
             var contents = File.ReadAllText(dialog.FileName);
             if (NtscrtImportedLook.Parse(contents) is { } look)
             {
@@ -408,7 +437,7 @@ public partial class MainWindow : Window
             // Let the original library validate before changing any UI state.
             p.Output?.Validate();
             NtscProcessor.Process(PixelFrame.TestPattern(), p.Ntsc.ToJsonString(), 0);
-            ApplyLookPreset(p);
+            ApplyLookPreset(p, preserveGeometry: p is { Kind: "tape-and-tube", Name: not null, Crop: null, Output: null });
             Status.Text = Localization.T("Preset geladen.");
         }
         catch (Exception ex) { Error(ex); }
@@ -423,11 +452,14 @@ public partial class MainWindow : Window
             _ntsc = NtscProcessor.Defaults();
             foreach (var pair in p.Ntsc) _ntsc[pair.Key] = pair.Value?.DeepClone();
             _shaderValues.Clear(); foreach (var pair in p.Parameters) _shaderValues[pair.Key] = pair.Value;
-            ShaderChoice.SelectedItem = p.Shader; _controlsShader = null; CrtControls.Children.Clear();
-            _keyframeShaderParameters = [];
+            ShaderChoice.SelectedItem = p.Shader;
+            ResetShaderControls();
+            SyncCrtProfile();
             NtscEnabled.IsChecked = p.NtscEnabled; CrtEnabled.IsChecked = p.CrtEnabled;
+            RestorePal(p.Pal);
+            RestoreSound(p.Sound);
             HistoricalDisplayChoice.SelectedIndex = (int)p.Display;
-            FilmCaptureChoice.SelectedIndex = p.Film ? 1 : 0;
+            FilmCaptureChoice.SelectedIndex = (int)p.SelectedFilm;
             SelectRetroWidth(p.Width); ScaleChoice.SelectedIndex = p.Scale - 2;
             DownscaleEnabledChoice.SelectedIndex = p.DownscaleEnabled switch { true => 1, false => 2, _ => 0 };
             if (p.DownscaleMethod == null) DownscaleMethodChoice.SelectedIndex = 0;
@@ -436,7 +468,12 @@ public partial class MainWindow : Window
             _digitalValues=p.Digital==null?DigitalCatalog.Defaults:new(p.Digital);
             DigitalEnabled.IsChecked=p.Digital!=null;DigitalFormatChoice.SelectedIndex=0;BuildDigitalControls();
             RestoreAnalog(p.Analog);
-            ScreenLoopEnabled.IsChecked = false;
+            ScreenLoopEnabled.IsChecked = p.ScreenLoop != null;
+            if (p.ScreenLoop is { } loop)
+            {
+                ScreenLoopPresetChoice.SelectedIndex = 0;
+                SetScreenLoopValues(loop);
+            }
             RestoreKeyframes(p.Timeline);
             if (!preserveGeometry)
             {

@@ -156,15 +156,18 @@ internal static class Program
         var ntsc = NtscProcessor.Defaults();
         foreach (var (key, value) in preset.Ntsc) ntsc[key] = value?.DeepClone();
         var track = preset.Timeline;
-        var animated = track?.Enabled == true && preset.Display == HistoricalDisplay.None && !preset.Film;
+        var animated = track?.Enabled == true && preset.Display == HistoricalDisplay.None &&
+            preset.SelectedFilm == FilmCapture.None && preset.ScreenLoop == null;
         return new(new(preset.NtscEnabled, preset.CrtEnabled && preset.Display == HistoricalDisplay.None, ntsc.ToJsonString(), shaders[preset.Shader],
             preset.Width, preset.Scale, 0, preset.Parameters, preset.Output,
             animated || preset.DownscaleMethod != null || preset.DownscaleEnabled.HasValue
                 ? DigitalCatalog.Profile : preset.Renderer, preset.Digital, preset.Analog,
+            ScreenLoop: preset.ScreenLoop?.Values,
             EffectTimeline: animated && track is { Keys.Length: > 0 } ? track.WorkerTimeline(preset.Shader) : null,
             Crop: preset.Crop, DownscaleMethod: preset.DownscaleMethod, DownscaleEnabled: preset.DownscaleEnabled,
-            Display: preset.Display, Film: preset.Film),
-            animated ? track!.Seconds : 5, animated ? track!.Fps : 30, animated);
+            Display: preset.Display, Film: preset.SelectedFilm, Pal: preset.Pal, Sound: preset.Sound),
+            animated ? track!.Seconds : preset.ScreenLoop?.Seconds ?? 5, animated ? track!.Fps : ScreenLoopCatalog.StillFrameRate,
+            animated || preset.ScreenLoop != null);
     }
 
     internal static async Task<object> RenderAsync(Dictionary<string, string> options, CancellationToken token)

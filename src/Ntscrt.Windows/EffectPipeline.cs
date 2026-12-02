@@ -7,11 +7,12 @@ internal sealed record RenderSettings(bool Ntsc, bool Crt, string NtscJson, stri
     Dictionary<string, double>? ScreenLoop = null, NtscrtImportedLook? ImportedLook = null,
     System.Text.Json.Nodes.JsonObject? EffectTimeline = null, SourceCrop? Crop = null,
     bool SnapScanlines = false, int ScanlineSizeLimit = OutputSettings.MaxSide, string? DownscaleMethod = null,
-    bool? DownscaleEnabled = null, HistoricalDisplay Display = HistoricalDisplay.None, bool Film = false)
+    bool? DownscaleEnabled = null, HistoricalDisplay Display = HistoricalDisplay.None, FilmCapture Film = FilmCapture.None,
+    PalSettings? Pal = null, SoundSettings? Sound = null)
 {
-    internal bool HasHistoricalStages => Display != HistoricalDisplay.None || Film;
+    internal bool HasHistoricalStages => Display != HistoricalDisplay.None || Film != FilmCapture.None;
     internal bool HasSignalEffects => Ntsc || (Crt && Display == HistoricalDisplay.None) || Digital != null
-        || Analog?.Active == true || DownscaleEnabled == true;
+        || Analog?.Active == true || DownscaleEnabled == true || Pal != null;
 }
 internal sealed record RenderResult(PixelFrame Frame, IReadOnlyList<ShaderParameter> Parameters, OutputGeometry? Layout = null,
     int ScanlineRows = 0);
@@ -26,7 +27,7 @@ internal sealed class EffectPipeline : IDisposable
     private readonly object _gate = new();
     private CrtProcessor? _crt;
     private readonly CoreWorkerClient _worker = new();
-    private sealed record HistoricalFrame(string SourceId, HistoricalDisplay Display, bool Film, int Sample, double Rate,
+    private sealed record HistoricalFrame(string SourceId, HistoricalDisplay Display, FilmCapture Film, int Sample, double Rate,
         SourceCrop? Crop, OutputSettings? Output, string? Signal, RenderResult Result);
     private HistoricalFrame? _historicalFrame;
     public int? WorkerProcessId => _worker.ProcessId;
@@ -50,6 +51,11 @@ internal sealed class EffectPipeline : IDisposable
             HistoricalDisplay.Kinescope => 24,
             _ => 25.0
         };
+        return SampleIndex(refreshRate, index, sourceRate);
+    }
+
+    private static int SampleIndex(double refreshRate, int index, double sourceRate)
+    {
         if (sourceRate <= refreshRate) return index;
         var tick = Math.Floor(index * refreshRate / sourceRate + 1e-9);
         return Math.Clamp((int)Math.Ceiling(tick * sourceRate / refreshRate - 1e-9), 0, index);
@@ -61,10 +67,15 @@ internal sealed class EffectPipeline : IDisposable
         token.ThrowIfCancellationRequested();
         var rate = video.FramesPerSecond;
         var index = checked((int)settings.Frame);
-        var filmSample = settings.Film ? HistoricalSampleIndex(HistoricalDisplay.Kinescope, index, rate) : index;
+        var filmSample = settings.Film switch
+        {
+            FilmCapture.Kinescope => SampleIndex(24, index, rate),
+            FilmCapture.Kinetoscope => SampleIndex(40, index, rate),
+            _ => index
+        };
         var displaySample = settings.Display == HistoricalDisplay.None ? filmSample
             : HistoricalSampleIndex(settings.Display, filmSample, rate);
-        var sample = settings.Film ? filmSample : displaySample;
+        var sample = settings.Film != FilmCapture.None ? filmSample : displaySample;
         var signal = settings.HasSignalEffects ? System.Text.Json.JsonSerializer.Serialize(settings with { Frame = 0 }) : null;
         if (_historicalFrame is { } cached && cached.SourceId == sourceId && cached.Display == settings.Display
             && cached.Film == settings.Film && cached.Sample == sample && cached.Rate == rate
@@ -87,7 +98,7 @@ internal sealed class EffectPipeline : IDisposable
         IReadOnlyList<ShaderParameter> parameters = [];
         if (settings.HasSignalEffects)
         {
-            var signalSettings = settings with { Display = HistoricalDisplay.None, Film = false, Output = null,
+            var signalSettings = settings with { Display = HistoricalDisplay.None, Film = FilmCapture.None, Output = null,
                 Crt = settings.Crt && settings.Display == HistoricalDisplay.None, SnapScanlines = false };
             var signal = await RenderSignalAsync(source, signalSettings, sourceId, video, history, token,
                 useNativeSignalRaster: !signalSettings.Crt).ConfigureAwait(false);
@@ -100,18 +111,23 @@ internal sealed class EffectPipeline : IDisposable
             var screen = settings.Display switch
             {
                 HistoricalDisplay.Baird30 => BairdTelevisor.Render(picture, crop,
-                    settings.Film ? new(240, 560) : output, (int)settings.Frame, rate, token),
+                    settings.Film != FilmCapture.None ? new(240, 560) : output, (int)settings.Frame, rate, token),
                 HistoricalDisplay.British405 => British405Television.Render(picture, crop,
-                    settings.Film ? new(600, 480) : output, token),
+                    settings.Film != FilmCapture.None ? new(600, 480) : output, token),
                 _ => throw new ArgumentOutOfRangeException(nameof(settings))
             };
             picture = screen.Frame;
             crop = null;
         }
-        if (settings.Film)
-            return KinescopeFilm.Render(picture, crop, output, filmSample, rate, token,
-                preservePicture: settings.Display != HistoricalDisplay.None || settings.Crt) with { Parameters = parameters };
-        return new(picture, parameters);
+        var preservePicture = settings.Display != HistoricalDisplay.None || settings.Crt;
+        return settings.Film switch
+        {
+            FilmCapture.Kinescope => KinescopeFilm.Render(picture, crop, output, filmSample, rate, token, preservePicture)
+                with { Parameters = parameters },
+            FilmCapture.Kinetoscope => KinetoscopeFilm.Render(picture, crop, output, filmSample, token, preservePicture)
+                with { Parameters = parameters },
+            _ => new(picture, parameters)
+        };
     }
 
     public async Task<RenderResult> RenderAsync(PixelFrame source, RenderSettings settings, string sourceId,
@@ -137,8 +153,8 @@ internal sealed class EffectPipeline : IDisposable
     {
         if(settings.Renderer=="legacy-v1")
         {
-            if(settings.Digital!=null || settings.Analog?.Active == true || settings.ScreenLoop != null || settings.ImportedLook != null || settings.EffectTimeline != null)
-                throw new InvalidOperationException("Digital video, VCR, TV reception and Screen Loop require the shared renderer.");
+            if(settings.Digital!=null || settings.Analog?.Active == true || settings.ScreenLoop != null || settings.ImportedLook != null || settings.EffectTimeline != null || settings.Pal != null)
+                throw new InvalidOperationException("Digital video, VCR, TV reception, Screen Loop and PAL require the shared renderer.");
             cancellation.ThrowIfCancellationRequested();return RenderLegacy(source,settings);
         }
         if(settings.Renderer!=DigitalCatalog.Profile)throw new InvalidOperationException("Unsupported renderer profile.");
@@ -147,6 +163,11 @@ internal sealed class EffectPipeline : IDisposable
             var rect = crop.Rectangle(source.Width, source.Height);
             sourceId = FormattableString.Invariant($"{sourceId}/crop/{rect.X}/{rect.Y}/{rect.Width}/{rect.Height}");
             source = crop.Apply(source);
+        }
+        if (settings.Pal is { } pal)
+        {
+            sourceId = FormattableString.Invariant($"{sourceId}/pal/{pal.PhaseError}/{pal.DelayLine}/{pal.Noise}");
+            source = PalSignal.Apply(source, pal, settings.Frame, cancellation);
         }
         if(settings.Digital!=null && settings.ScreenLoop == null)DigitalCatalog.Validate(settings.Digital);
         if (settings.Analog != null) AnalogCatalog.Current.Validate(settings.Analog);
@@ -186,7 +207,9 @@ internal sealed class EffectPipeline : IDisposable
         Func<int,CancellationToken,Task<CorePixels>>? provider = history == null ? null : async (i, t) =>
         {
             var prior = await history(i, t).ConfigureAwait(false);
-            return ToCore(settings.Crop?.Apply(prior) ?? prior);
+            prior = settings.Crop?.Apply(prior) ?? prior;
+            if (settings.Pal is { } priorPal) prior = PalSignal.Apply(prior, priorPal, (uint)i, t);
+            return ToCore(prior);
         };
         var result=await _worker.RenderAsync(WorkerPath,configuration,checked((int)settings.Frame),ToCore(source),provider,cancellation,singleFrame).ConfigureAwait(false);
         var pixels=SwapChannels(result.Pixels.Rgba);

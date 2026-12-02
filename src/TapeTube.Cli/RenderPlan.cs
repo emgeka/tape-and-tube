@@ -59,7 +59,10 @@ internal static class RenderPlan
             effects = new
             {
                 historicalDisplay = settings.Display == HistoricalDisplay.None ? (HistoricalDisplay?)null : settings.Display,
-                kinescopeFilm = settings.Film,
+                kinescopeFilm = settings.Film == FilmCapture.Kinescope,
+                kinetoscopeFilm = settings.Film == FilmCapture.Kinetoscope,
+                pal = settings.Pal,
+                sound = settings.Sound,
                 snapScanlines = settings.SnapScanlines,
                 scanlineRows = geometry.ScanlineRows,
                 sourceCrop = settings.Crop,

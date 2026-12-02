@@ -9,6 +9,7 @@ try {
     New-Item -ItemType Directory -Force runtime | Out-Null
     Copy-Item -LiteralPath '.tools/librashader/librashader.dll' -Destination 'runtime/librashader.dll' -Force
     Copy-Item -LiteralPath 'native/target/release/ntscrt_ntsc.dll' -Destination 'runtime/ntscrt_ntsc.dll' -Force
+    & "$PSScriptRoot/build-pal.ps1"
     if (-not $Offline) {
         & $Dotnet restore 'src/TapeTube.Cli/TapeTube.Cli.csproj'
         Assert-NativeExit '.NET-Pakete laden'

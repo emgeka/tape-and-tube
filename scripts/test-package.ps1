@@ -18,13 +18,21 @@ if (Test-Path -LiteralPath (Join-Path $Package.FullName "sources/core/$($NtscrtP
     throw 'The full NTSCRT source archive is still in the Windows package.'
 }
 $NtscrtPresets = Join-Path $Package.FullName 'presets/NTSCRT'
-if ((Get-ChildItem -LiteralPath $NtscrtPresets -Filter '*.json' -File).Count -ne 44 -or
+$ExpectedNtscrtPresets = if ($NtscrtPin.directory -eq 'NTSCRT-0.30.1') { 46 } else { 44 }
+if ((Get-ChildItem -LiteralPath $NtscrtPresets -Filter '*.json' -File).Count -ne $ExpectedNtscrtPresets -or
     (Get-ChildItem -LiteralPath (Join-Path $NtscrtPresets 'Screen Loop') -Filter '*.json' -File).Count -ne 5 -or
     -not (Test-Path -LiteralPath (Join-Path $NtscrtPresets 'LICENSE.txt') -PathType Leaf) -or
     -not (Test-Path -LiteralPath (Join-Path $NtscrtPresets 'README.txt') -PathType Leaf)) {
     throw 'NTSCRT looks, Screen Loop presets or original notices are missing from the package.'
 }
-foreach ($Required in @('TapeTube.exe','coreclr.dll','hostfxr.dll','ntscrt_ntsc.dll','librashader.dll','release.json','components.json','LICENSE')) {
+if ($NtscrtPin.directory -eq 'NTSCRT-0.30.1') {
+    foreach ($Look in @('CRT RF edge crawl.json', 'Glitchy title screen.json')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $NtscrtPresets $Look) -PathType Leaf)) {
+            throw "NTSCRT look missing from the package: $Look"
+        }
+    }
+}
+foreach ($Required in @('TapeTube.exe','coreclr.dll','hostfxr.dll','ntscrt_ntsc.dll','tapetube_pal.dll','librashader.dll','release.json','components.json','LICENSE')) {
     if (-not (Test-Path -LiteralPath (Join-Path $Package.FullName $Required))) { throw "Portable Datei fehlt: $Required" }
 }
 $RuntimeConfig = Get-Content -LiteralPath (Join-Path $Package.FullName 'TapeTube.runtimeconfig.json') -Raw | ConvertFrom-Json
@@ -32,6 +40,10 @@ if ($RuntimeConfig.runtimeOptions.framework -or $RuntimeConfig.runtimeOptions.fr
 if (-not $RuntimeConfig.runtimeOptions.includedFrameworks) { throw 'Keine enthaltene .NET-Laufzeit ausgewiesen.' }
 if (Test-Path -LiteralPath (Join-Path $Package.FullName 'runtime/media-tools.json')) { throw 'Persönliche Medienkonfiguration wurde mitgepackt.' }
 $LicenseRoot = Join-Path $Package.FullName 'licenses'
+$PalPin = Get-Content -Raw -LiteralPath (Join-Path $LicenseRoot 'PAL-CRT-source.json') | ConvertFrom-Json
+if ((Get-FileHash -LiteralPath (Join-Path $LicenseRoot 'PAL-CRT-LICENSE.txt')).Hash.ToLowerInvariant() -ne $PalPin.files.LICENSE) {
+    throw 'PAL-CRT-Lizenz stimmt nicht mit der Quellreferenz überein.'
+}
 foreach ($Required in @('README.md','DEPENDENCY_LICENSE_REVIEW.md','SHADER_LICENSE_REVIEW.md','SHADER_LICENSE_REQUEST.md','shader-license-audit.json','shader-license-evidence.json','librashader-release-evidence.json','upstream/sources.json','librashader/LICENSE.md','librashader/LICENSE-GPL.md','librashader/librashader.h','rust/hifijson-0.5.0/PACKAGE-METADATA.toml','nuget/microsoft.windowsdesktop.app.runtime.win-x64-10.0.14/WindowsDesktop-THIRD-PARTY-NOTICES.txt')) {
     if (-not (Test-Path -LiteralPath (Join-Path $LicenseRoot $Required))) { throw "Lizenzbeleg fehlt im Paket: $Required" }
 }
@@ -55,7 +67,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $Source = [IO.Compression.ZipFile]::OpenRead((Join-Path $ReleaseDirectory $Manifest.source))
 try {
     $Entries = @($Source.Entries | ForEach-Object { $_.FullName.Replace('\','/') })
-    foreach ($Required in @('/native/src/lib.rs','/native/Cargo.lock','/src/Ntscrt.Windows/packages.lock.json','/LICENSE','/licenses/upstream/sources.json','/docs/shader-license-evidence.json','/docs/librashader-release-evidence.json',
+    foreach ($Required in @('/native/src/lib.rs','/native/Cargo.lock','/native/pal/host.c','/native/pal/upstream.json','/native/pal/vendor/PAL-CRT/pal_core.c','/native/pal/vendor/PAL-CRT/LICENSE','/src/Ntscrt.Windows/packages.lock.json','/LICENSE','/licenses/upstream/sources.json','/docs/shader-license-evidence.json','/docs/librashader-release-evidence.json',
         '/src/Ntscrt.Windows/UpstreamLooks/Clean VHS.json','/src/Ntscrt.Windows/UpstreamLooks/Clean CRT.json','/src/Ntscrt.Windows/UpstreamLooks/CRT aperture mask.json',
         "/vendor/$($NtscrtPin.directory)/LICENSE","/vendor/$($NtscrtPin.directory)/port/engine/src/lib.rs",
         "/vendor/$($NtscrtPin.directory)/port/codec/src/lib.rs","/vendor/$($NtscrtPin.directory)/port/librashader-wgpu-push-constants.patch")) {

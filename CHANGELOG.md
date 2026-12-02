@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0 — first stable Windows release
+
+- Added Kinetoscope, PAL reception and picture-matched sound profiles to the historical Look library. Basic and Expert share the library, including personal JSON imports.
+- Added source-size and portrait output choices alongside side-by-side export.
+- Updated the shared effects engine to NTSCRT 0.30.1, with 46 original looks and five Screen Loop presets.
+- Verified the Windows installer on a clean Windows 11 installation, including the checksum-verified FFmpeg download and an export with synchronized audio.
+
 ## 0.1.0-beta.5 — Windows test candidate
 
 - Added side-by-side comparison in the preview and as an export. MP4, MOV and WebM retain the first source audio track.

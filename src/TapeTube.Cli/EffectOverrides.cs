@@ -76,6 +76,7 @@ internal sealed class EffectOverrides
     private static RenderSettings ApplyNtsc(RenderSettings settings, NtscOptions options)
     {
         var enabled = options.Enabled ?? (settings.Ntsc || options.Values?.Count > 0);
+        if (enabled) settings = settings with { Pal = null };
         if (options.Values is not { Count: > 0 } edits) return settings with { Ntsc = enabled };
         var values = NtscProcessor.Defaults();
         foreach (var (key, value) in JsonNode.Parse(settings.NtscJson)!.AsObject())

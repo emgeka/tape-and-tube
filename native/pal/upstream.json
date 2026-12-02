@@ -1,0 +1,13 @@
+{
+  "repository": "https://github.com/LMP88959/PAL-CRT",
+  "revision": "ec7d53b4d7d77e8d5a2eccc144bd68184b10f879",
+  "archiveSha256": "a0e0ee57461d58dae5c119b6f5e1dd8cabe2eb399093bb7c405dbd16a0792a0e",
+  "license": "LicenseRef-PAL-CRT",
+  "files": {
+    "LICENSE": "313baf859889f4a6012156e4a9de07ae328b853fd537056fe6f577559567aca1",
+    "pal.c": "8f66a857767bae1937cd347a7e315ec037a30b4760e27f324c1a7bd938defc1a",
+    "pal.h": "ce5f6c59eb4781fb6d554c22bdfa182fda9b0643d1a9207eef541acd3ef20539",
+    "pal_core.c": "c6540ce41fe4e145a6509d6bcae7da03c5e14ca1f8d5d261f7951c5becd0af30",
+    "pal_core.h": "ddfa85c3a6b319db5261a56d1b72558d4cc179dcda5f055b87ec5323b89203ef"
+  }
+}

@@ -1,12 +1,14 @@
-# Tape & Tube — Windows-Beta
+# Tape & Tube für Windows
 
-**Lokaler Entwicklungsstand vom 20.11.2026:** Digitalvideo aus Finn McKentys NTSCRT ist in Vorschau und Export integriert. Webcam, MiniDV und CD-ROM stehen unter **Effekte → Digitalvideo-Format**. Dies gehört noch nicht zum öffentlichen Beta.2-Installer. [Bedienung, Herkunft und Tests](DIGITAL_VIDEO_INTEGRATION.md).
+Die erste stabile Version bringt eigene historische Looks, passende Tonprofile und eine gemeinsame Look-Bibliothek für Basic und Expert. [Vergleich mit NTSCRT](WINDOWS_RELEASE_COMPARISON.md)
 
-![Tape & Tube mit dem synthetischen Testbild und der NTSC-/CRT-Effektkette](screenshot.jpg)
+![Tape & Tube auf Englisch mit Original und Kinetoskop-Ausgabe nebeneinander](screenshot.jpg)
+
+Bildquelle: [Mixkit-Clip Nr. 33901](https://mixkit.co/free-stock-video/silhouettes-of-two-dancers-under-smoke-and-colored-lights-33901/) unter der [Mixkit Stock Video Free License](https://mixkit.co/license/modal/videoFree/).
 
 **Windows-Adaption von [NTSCRT](https://github.com/finnmckenty/NTSCRT) von Finn McKenty.** Das ursprüngliche macOS-Projekt ist der Ausgangspunkt unserer Arbeit: Konzept, Aufbau der NTSC-/VHS- und CRT-Signalkette sowie der grundlegende Bedienablauf gehen auf NTSCRT zurück.
 
-Tape & Tube setzt diesen Kern-Workflow mit einer neu geschriebenen Windows-Oberfläche in C#/WPF und einer Rust-Host-Anbindung um. Die Effektimplementierungen stammen aus **ntsc-rs** und den **RetroArch-CRT-Shadern über librashader**. Die Windows-Adaption deckt derzeit einen Teil der NTSCRT-Funktionen ab; der Swift-/Metal-Anwendungscode wird nicht übernommen.
+Tape & Tube setzt diesen Ablauf mit einer Windows-Oberfläche in C#/WPF und einer Rust-Host-Anbindung um. Die App verbindet den gemeinsamen NTSCRT-Kern, die NTSC-Simulation von ntsc-rs und CRT-Shader der RetroArch-Community mit eigenen historischen Effekten, Tonprofilen und Exportfunktionen.
 
 Eigener Code: **GPL-3.0-only**, siehe `LICENSE` und `COPYRIGHT.md`. Die Urheberschaft am ursprünglichen Anwendungskonzept und Workflow liegt bei Finn McKenty / NTSCRT. Die lokale Veröffentlichungsvorbereitung und offene Punkte stehen in `RELEASE_REVIEW.md`.
 
@@ -15,7 +17,7 @@ Eigener Code: **GPL-3.0-only**, siehe `LICENSE` und `COPYRIGHT.md`. Die Urhebers
 
 Den Windows-x64-Installer findest du unter https://github.com/emgeka/tape-and-tube/releases. Die .NET-Laufzeit ist enthalten. Das Setup prüft C++/DirectX und bietet bei Bedarf offizielle Microsoft-Downloads an. Auf einer gemeinsamen Komponentenseite lässt sich DirectX automatisch herunterladen/entpacken und mit Microsofts sichtbarem DXSETUP installieren. FFmpeg bleibt für Bilder optional: ein geprüftes Paket herunterladen oder eine vorhandene Installation nach Version und Pfad auswählen; externe Dateien werden nicht kopiert.
 
-Oben rechts unter **Updates** wählst du **Release** (stabile Versionen) oder **Beta** (einschließlich Vorabversionen). Die Auswahl bleibt gespeichert. Die App kann beim Start anonym auf GitHub nach neueren Versionen suchen und einen Hinweis zeigen; Download und Installation startest du selbst. Die automatische Prüfung lässt sich dort abschalten. Diese Beta startet im Beta-Kanal; eine stabile Version gibt es noch nicht. Details: [Update-Kanäle](UPDATE_CHANNELS.md).
+Oben rechts unter **Updates** wählst du **Release** für stabile Versionen oder **Beta** einschließlich Vorabversionen. Die stabile Ausgabe startet im Release-Kanal. Die App kann beim Start nach Updates suchen. Download und Installation startest du selbst. [Update-Kanäle](UPDATE_CHANNELS.md)
 
 ## Fremdkomponenten und Konfiguration
 
@@ -42,7 +44,7 @@ Weitere Optionen: `ntscLibrary` und `librashaderLibrary`. Alternativ haben `TAPE
 
 Für das Erstellen der Veröffentlichungspakete ist zusätzlich Node.js erforderlich (Sammeln der Shader und Abhängigkeitsinformationen). Die fertige Anwendung benötigt Node.js nicht.
 
-Der Stand wird als ausdrücklich gekennzeichnete **Beta mit Quellcode und Windows-Installer** veröffentlicht. Der aktuelle VM-Installationstest und der neueste Export waren erfolgreich, ohne Flackern oder schwarze Bilder. Frühere CRTSim-Probleme wurden dabei nicht reproduziert; ihre Ursache gilt weiterhin als ungeklärt. Einzelne fehlende-Komponenten-/Abbruchpfade sind nicht separat als getestet protokolliert. Ausgewählte Original-Shader werden einschließlich ihrer Dateien und vorhandenen Hinweise gesammelt; ungeklärte Lizenz-/Texturfragen werden im Prüfbericht nicht als gelöst ausgegeben. FFmpeg und persönliche Pfadkonfigurationen werden nicht mitkopiert. Weitere Angaben stehen in `RELEASE_README.md` und `RELEASE_REVIEW.md`.
+Der Installer-Kandidat 0.1.0 bestand die Abnahme auf einem frischen Windows 11 mit FFmpeg-Download, Start aus dem Startmenü, Export mit Ton und Deinstallation. Der passende Quellcode und die SHA-256-Prüfsummen gehören zum Release. [Prüfbericht](../RELEASE_REVIEW.md)
 
 `./scripts/test-package.ps1` entpackt die Ausgabe separat, prüft die enthaltene Laufzeit und die bereinigte Quellcode-ZIP, führt die vier Effekttests aus und testet zusätzlich eigene Bibliotheks-/Shaderpfade. Mit `-QaRoot` kann ein Verzeichnis außerhalb des Projekts gewählt werden. Der Test bestätigt den Paketbetrieb auf diesem Rechner; er ersetzt keinen Test auf einem frisch eingerichteten zweiten PC. Der derzeitige librashader-Build benötigt außerdem Microsoft-Visual-C++- und ältere DirectX-Laufzeitdateien; siehe `RELEASE_README.md`.
 
@@ -60,7 +62,7 @@ Der Stand wird als ausdrücklich gekennzeichnete **Beta mit Quellcode und Window
 - Gemeinsame Ausgabegrößen für PNG und MP4: 720p, 1080p, 4K und eigene Maße; Einpassen mit schwarzen Rändern oder mittiger Beschnitt.
 - Hintergrundberechnung mit verzögerter Aktualisierung beim Verschieben von Reglern.
 
-Standbilder verwenden eine feste Frame-Nummer. Bei Videos folgen die Effekte der gewählten Videoposition. **Die Vorschau ist weiterhin ohne Ton; der MP4-Export enthält den Originalton.** Ein Windows-x64-Installer ist enthalten. NTSCRT-eigene Digitalvideo-, Glitch-, Screen-Loop- und Keyframe-Funktionen gehören nicht zum aktuellen Umfang.
+Bei Videos folgen die Effekte der gewählten Videoposition. **Vorschauton** schaltet den Ton beim Abspielen ein. Die App bietet Digitalvideo, VCR, TV-Störungen, Screen Loop und Animation mit Keyframes. Eigene Looks lassen sich in der Bibliothek speichern und als JSON austauschen.
 
 ## Starten
 
@@ -122,6 +124,8 @@ Unter **Effekte → Verarbeitung → Skalierungsmethode** kannst du für eigene 
 Die Ausgabegröße und die Bildanpassung werden in eigenen Presets mitgespeichert. Bisherige Presets ohne diese Felder laden weiterhin mit automatischer Ausgabegröße.
 
 ## Effekte und NTSCRT-Looks
+
+Wähle in **Expert** die gewünschten Bild- und Toneinstellungen und klicke auf **Als eigenen Look speichern…**. Danach lässt sich der Look unter **Basic → Meine Looks** mit einem Klick anwenden. Der aktuelle Quellbeschnitt und die Ausgabegröße bleiben erhalten. **JSON** neben dem Look exportiert ihn als Datei, die sich über **Preset laden…** öffnen lässt.
 
 Unter **Effekte → Quellbeschnitt** legst du das Seitenverhältnis und den Ausschnitt fest. **Horizontal**, **Vertikal** und **Quellzoom** ändern seine Position und Größe. Der Ausschnitt wird vor dem ersten Effekt auf Bilder und jedes Videoframe angewendet. Die Vorschau sowie PNG und MP4 verwenden denselben Ausschnitt. **Original anzeigen** zeigt weiterhin die vollständige Quelle. Im Vergleich siehst du links den gewählten Ausschnitt vor den Effekten. Unter **Ausgabe** legst du fest, wie das fertige Bild in die Zielgröße passt.
 
@@ -242,7 +246,7 @@ Unter **Ausgabe → MP4-Qualität** stehen **Standard**, **Hoch** (Voreinstellun
 
 Bei einem geladenen Video legt **Ausgabe → MP4-Durchläufe** fest, wie oft Bild und Ton in der Datei hintereinander stehen. Aus einem sechs Sekunden langen Clip werden bei **3×** achtzehn Sekunden. Wählbar sind **1×** (Voreinstellung) bis **50×**. Der Wiederholen-Schalter im Player steuert die Vorschau.
 
-Das gesamte geladene Video wird mit den beim Start gewählten Effekten auf dem gleichen Zeitraster wie in der Vorschau berechnet. Das gilt auch bei variabler Quellbildrate. Der Export übernimmt die erste Tonspur als AAC mit 192 kbit/s. Videos ohne Ton bleiben ohne Ton.
+Das gesamte geladene Video wird mit den beim Start gewählten Effekten auf dem gleichen Zeitraster wie in der Vorschau berechnet. Das gilt auch bei variabler Quellbildrate. Der MP4-Export übernimmt die erste Tonspur als AAC mit 192 kbit/s. **Tonbearbeitung** verwendet in Vorschau und Export das gewählte Klangprofil. In **Expert → Klangprofil** lassen sich das Profil, die Grenzfrequenzen, Mono und die Kompression einstellen. Videos ohne Ton bleiben ohne Ton.
 
 Ein später Toneinsatz bleibt erhalten. Ton vor dem ersten Videobild wird abgeschnitten. Fehlender Ton am Ende wird durch Stille ergänzt. Ungerade Bildmaße erhalten rechts beziehungsweise unten höchstens einen schwarzen Randpixel, damit gerade Kodiermaße entstehen.
 

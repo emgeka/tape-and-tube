@@ -2,41 +2,42 @@
 
 **A Windows adaptation of [NTSCRT](https://github.com/finnmckenty/NTSCRT) by Finn McKenty.** Tape & Tube brings NTSCRT’s core NTSC/VHS → CRT workflow to Windows, using **ntsc-rs**, **librashader** and **RetroArch community shaders**.
 
-![Tape & Tube: original and processed video compared with a draggable divider](docs/screenshot.jpg)
+![Tape & Tube in English, with the original clip beside the Kinetoscope look](docs/screenshot.jpg)
 
-**Development beta · Windows x64 · GPL-3.0-only for our own code**
+**Windows x64 · GPL-3.0-only for our own code**
 
 [Deutsche Dokumentation](docs/README.de.md) · [Third-party credits](THIRD_PARTY.md) · [Release notes](CHANGELOG.md)
 
-**Local development, 20 November 2026.** The Windows app integrates NTSCRT's MIT-licensed Rust/wgpu engine and digital-video codec. Select Webcam, MiniDV or CD-ROM in the digital video stage for preview and export. Selecting a format preserves the current NTSC and CRT settings. Existing presets keep the legacy renderer. See [integration and test details](docs/DIGITAL_VIDEO_INTEGRATION.md).
+The first stable release adds its own early film and television looks, matching sound profiles, and a shared Look library for Basic and Expert. It includes the NTSCRT 0.30.1 engine and the original presets. See the [Windows feature comparison](docs/WINDOWS_RELEASE_COMPARISON.md).
 
 ## Origin: NTSCRT
 
 [NTSCRT](https://github.com/finnmckenty/NTSCRT) originated as a macOS application and is the starting point for this project; it now also offers its own Windows preview. Finn McKenty’s concept, signal-chain organization and media-editing workflow shaped Tape & Tube, including the choice of NTSC/VHS processing and CRT shader families.
 
-Tape & Tube reimplements that core workflow in C#/WPF with a Rust host wrapper for Windows. Its application and host code are newly written; the original Swift/Metal implementation is not included. The current Windows adaptation covers a subset of NTSCRT’s features. The original project remains the reference for its broader feature set.
+Tape & Tube implements that workflow in C#/WPF with a Rust host on Windows. The app combines the shared NTSCRT engine with its own historical effects, sound processing and export tools.
 
 Credit for the original application concept and workflow belongs to **Finn McKenty / NTSCRT**; credit for signal processing and CRT rendering belongs to the upstream projects named below.
 
 ## What it does
 
-- NTSC/VHS signal processing with upstream ntsc-rs controls.
-- Seven tested CRT presets: easymode, aperture, hyllian, royale, crtglow_gauss, crtglow_lanczos and crtsim, executed through librashader/Direct3D 11.
-- Open still images or videos; preview, seek, step frames and loop playback.
-- Compare original and processed frames using a draggable divider, including during video playback.
-- Save PNG images or H.264 MP4 video with synchronized original audio (first audio track, encoded as AAC).
-- Output at 720p, 1080p, 4K or custom dimensions, with letterboxing or centered cropping.
-- Load/save effect presets. Choose between ten UI languages or automatic system-language detection.
+- Recreate the Kinetoscope peephole, Baird 30-line TV, British 405-line TV and a 16 mm kinescope recording.
+- Use NTSC/VHS, PAL, digital video, VCR, TV reception, CRT shaders and Screen Loop. Apply optional sound processing to match the picture.
+- Try looks in Basic or Expert and keep your own reusable looks in the shared library.
+- Compare the source and processed video with a draggable divider or side by side. Export both views together.
+- Export at source dimensions, a portrait or landscape preset, or a custom size. Formats include MP4, ProRes MOV, VP9 WebM and GIF, plus PNG, JPEG, WebP, TIFF and BMP for stills.
+- Choose from ten app languages or follow the Windows display language.
+
+Screenshot footage: [Mixkit clip #33901](https://mixkit.co/free-stock-video/silhouettes-of-two-dancers-under-smoke-and-colored-lights-33901/) under the [Mixkit Stock Video Free License](https://mixkit.co/license/modal/videoFree/).
 
 Effect processing comes from the upstream projects. Tape & Tube supplies the Windows interface, host boundary, playback/export orchestration, output composition and presets. The adaptation follows NTSCRT’s core workflow; the Windows implementation is newly written.
 
 ## Availability
 
-**[Download the Windows x64 beta installer](https://github.com/emgeka/tape-and-tube/releases/tag/v0.1.0-beta.2)** or browse the [releases](https://github.com/emgeka/tape-and-tube/releases). Version **0.1.0-beta.2** includes the installer and matching application source. Install for your current Windows user, then start Tape & Tube from the Start menu. The app includes .NET; you do not need the development tools below to run it.
+Get the **Windows x64 installer**, matching source and SHA-256 checksums from [GitHub Releases](https://github.com/emgeka/tape-and-tube/releases). Install for your current Windows user, then start Tape & Tube from the Start menu. The app includes .NET.
 
 Setup checks the required Visual C++ x64 and legacy DirectX components. Install DirectX downloads and verifies Microsoft's package, extracts it automatically and starts interactive DXSETUP, then rechecks. Microsoft's license and administrator prompts remain yours to confirm. Setup can also optionally download and install a checksum-pinned FFmpeg/ffprobe pair, select an existing installation by version and folder, or skip them. See [installer details](docs/INSTALLER.md), [DirectX preparation](docs/DIRECTX_INSTALLATION.md) and [FFmpeg provenance](docs/FFMPEG_INSTALLATION.md).
 
-This is an **unsigned early beta**. The owner reports successful Windows 11 VM installation and a latest export without flicker or black frames. Earlier VirtualBox CRTSim export failures were not reproduced in that latest test; their cause is still unconfirmed. Separate results for every fresh-machine missing-runtime/cancel branch were not recorded. See [release review](RELEASE_REVIEW.md) for testing and licensing uncertainties.
+The installer is unsigned. The 0.1.0 candidate passed setup, a video export with synchronized audio, and removal on a clean Windows 11 installation. [Release review](RELEASE_REVIEW.md)
 
 The repository contains our source and dependency references, not upstream shader collections, downloaded toolchains, FFmpeg binaries or personal media/configuration. Building from source downloads the pinned upstream components separately.
 
@@ -54,13 +55,13 @@ From the repository root:
 
 Setup downloads the pinned .NET SDK, Rust/MinGW toolchain, librashader and shader snapshot into this project. Check the download/build steps in the scripts before running them. Versions are recorded in `global.json`, `dependencies.json`, `native/Cargo.lock` and `src/Ntscrt.Windows/packages.lock.json`.
 
-The reference librashader DLL also needs the Microsoft [Visual C++ x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) and [DirectX End-User Runtimes June 2010](https://www.microsoft.com/en-us/download/details.aspx?id=8109), including `D3DX9_43.dll`. These components are not silently installed or copied from this computer. A clean-machine test is still pending.
+The reference librashader DLL uses the Microsoft [Visual C++ x64 Redistributable](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) and [DirectX End-User Runtimes June 2010](https://www.microsoft.com/en-us/download/details.aspx?id=8109), including `D3DX9_43.dll`.
 
 For video, expose FFmpeg and ffprobe on PATH, place them in `runtime/media/`, or configure their paths as described below. Still images work without them.
 
 ## Using the app
 
-Open media from the top toolbar. **Save image…** and **Save video…** are always visible at the top right and become available when suitable media is ready. **Output** in the right sidebar controls dimensions and fit/crop. **Compare** above the preview enables the original/processed divider; exports contain only the processed result.
+Open media from the top toolbar. **Save image…** and **Save video / GIF…** are at the top right. **Output** controls size, fit and comparison export. Use **Divider** or **Side by side** above the preview to compare the original and processed frames.
 
 The top-right language selector offers Deutsch, English, Español, Français, Português (Brasil), Italiano, Русский, 简体中文, 日本語 and 한국어. Changes apply immediately and are saved locally. Automatic selection uses the Windows display language, with English as fallback; Portuguese maps to pt-BR and Chinese to Simplified Chinese. Technical upstream parameter names and original library diagnostics remain unchanged. Native file-dialog controls follow Windows' display language.
 
@@ -98,14 +99,12 @@ The current suites cover 16 effect checks, 17 video checks, 23 export checks, 30
 
 ## Known limits
 
-- Preview is silent; video exports include original audio.
+- Enable **Preview audio** to hear playback. **Sound processing** applies the selected sound profile to the preview and export. Use **Expert → Sound profile** to choose a profile or edit its channel layout, cutoff frequencies and compression. When sound processing is off, video exports use the original sound.
 - Preview may skip frames under load. Export processes every frame.
 - Variable frame-rate video is normalized to the preview time grid.
-- SDR workflow, no dedicated HDR tone mapping.
+- Supported HDR inputs are tone-mapped to SDR. Exports are SDR.
 - Installer included; no code signing. Update notices are automatic when enabled; downloading and installation remain manual.
 - VirtualBox CRTSim exports may contain flickering/black frames; physical-host reproduction with the reported source/preset was clean. Virtual GPU export compatibility is not certified.
-- Fresh-machine handling of missing Microsoft runtimes remains unverified.
-- NTSCRT-specific glitch, keyframe and digital-video effects are outside the current scope.
 
 ## Licensing and credits
 

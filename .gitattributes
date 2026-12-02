@@ -1,2 +1,3 @@
 prototypes/processing-core/vendor/** -text
 src/Ntscrt.Windows/UpstreamLooks/*.json -text
+native/pal/vendor/** -text

@@ -18,6 +18,7 @@ public partial class MainWindow
         _basicOriginalActive = look != null && fromBasic;
         _importedLook = look;
         _importedLookText = text;
+        if (look != null) RestoreSound(null);
         if (_video == null || (!fromBasic && !leavingBasic)) _frameIndex = 0;
         ImportedLookName.Text = look == null ? "" : $"NTSCRT · {Path.GetFileNameWithoutExtension(path)}";
         if (look?.Crop is { } crop) ImportedLookName.Text += $" · {crop.Ratio}";
@@ -25,7 +26,7 @@ public partial class MainWindow
             _basicOriginalActive ? "BasicOriginalHint" : "ImportedLookHintLabel");
         ImportedLookNotice.Visibility = look == null ? Visibility.Collapsed : Visibility.Visible;
         EffectControls.IsEnabled = look == null;
-        BasicLooks.IsEnabled = look == null || _basicOriginalActive;
+        PersonalLooks.IsEnabled = BasicLooks.IsEnabled = OriginalLooksSection.IsEnabled = look == null || _basicOriginalActive;
         RefreshTimeline();
         Schedule();
     }

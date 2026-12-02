@@ -23,6 +23,7 @@ internal static class DigitalSmoke
         await MediaTools.CaptureAsync("ffmpeg",["-v","error","-nostdin","-y","-f","lavfi","-i","testsrc2=size=96x64:rate=6:duration=2",
             "-f","lavfi","-i","sine=frequency=440:sample_rate=48000:duration=2","-c:v","mpeg4","-q:v","2","-c:a","aac",input],token);
         await MainWindow.CheckPreparedPreviewAsync(input, Check, token);
+        await MainWindow.CheckPersonalLookLibraryAsync(input, directory, Check, token);
         await using var source=await VideoSource.OpenAsync(input,token);
         var original=await source.ReadFrameAsync(0,token);
         var baseline=new RenderSettings(false,false,NtscProcessor.Defaults().ToJsonString(),"",96,3,0,[],null,DigitalCatalog.Profile);

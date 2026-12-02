@@ -33,10 +33,12 @@ $shaderRoot = Join-Path $upstreamRoot $sources.librashader.directory
 if (-not (Test-Path -LiteralPath $shaderRoot)) {
     Expand-Archive -LiteralPath $archive -DestinationPath $upstreamRoot
 }
-function Apply-PreparedPatch([string]$SourceRoot, [string]$PatchPath) {
-    & git -C $SourceRoot -c core.longpaths=true apply --reverse --check $PatchPath 2>$null
+function Apply-PreparedPatch([string]$SourceRoot, [string]$PatchPath, [string]$RelativeFile) {
+    $paths = @()
+    if ($RelativeFile) { $paths += "--include=$RelativeFile" }
+    & git -C $SourceRoot -c core.longpaths=true apply @paths --reverse --check $PatchPath 2>$null
     if ($LASTEXITCODE -eq 0) { return }
-    & git -C $SourceRoot -c core.longpaths=true apply $PatchPath
+    & git -C $SourceRoot -c core.longpaths=true apply @paths $PatchPath
     if ($LASTEXITCODE -ne 0) { throw "Cannot apply patch: $PatchPath" }
 }
 
@@ -44,7 +46,11 @@ function Apply-PreparedPatch([string]$SourceRoot, [string]$PatchPath) {
 $previousCeiling = $env:GIT_CEILING_DIRECTORIES
 try {
     $env:GIT_CEILING_DIRECTORIES = $upstreamRoot
-    Apply-PreparedPatch $shaderRoot (Join-Path $upstreamRoot $sources.librashader.patch)
+    $shaderPatch = Join-Path $upstreamRoot $sources.librashader.patch
+    # An older prepared tree already contains the uniform bindings fix.
+    foreach ($file in 'filter_chain.rs', 'graphics_pipeline.rs') {
+        Apply-PreparedPatch $shaderRoot $shaderPatch "librashader-runtime-wgpu/src/$file"
+    }
     Apply-PreparedPatch $engineRoot (Join-Path $protoRoot 'engine-adapter/host-lifecycle.patch')
 } finally {
     $env:GIT_CEILING_DIRECTORIES = $previousCeiling

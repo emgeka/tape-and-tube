@@ -1,8 +1,89 @@
 # Windows-Abnahme für Etappe 5
 
-Stand 24.11.2026. Aktueller Testbuild `20261124-085522-688`. Die bisherige Sichtprüfung mit dem Referenzclip erfolgte in `20261123-153413-457`. Der öffentliche Stand bleibt 0.1.0-beta.2. Für die lokale Abnahme verwenden wir den bereits bereitgestellten Hochkantclip und das CRTsim-Preset aus der früheren Fehleranalyse. Das Material und die daraus erzeugten Dateien bleiben lokal.
+## Vergleichstabelle für künftige Testberichte
+
+Für jeden Testlauf den Tape-&-Tube-Build, die verwendete Windows-Version und die NTSCRT-Referenzversion festhalten. Bei einem direkten Vergleich dasselbe Quellmaterial und vergleichbare Einstellungen verwenden. Als Beleg die Messung, Sicht- oder Bedienprüfung beziehungsweise die versionsgebundene Dokumentation angeben. Eine fehlende Entsprechung oder einen offenen Vergleich in der jeweiligen Zeile kenntlich machen.
+
+| Aufgabe | Tape & Tube | NTSCRT | Beleg | Vorteil oder offener Punkt |
+| --- | --- | --- | --- | --- |
+
+Bestätigte Unterschiede in den [Releasevergleich](WINDOWS_RELEASE_COMPARISON.md) übernehmen.
+
+## Vergleich mit NTSCRT 0.30.2 vom 02.12.2026
+
+Das offizielle Windows-ZIP von [NTSCRT 0.30.2](https://github.com/finnmckenty/NTSCRT/releases/tag/v0.30.2) wurde anhand der Release-Prüfsumme verifiziert. Tape & Tube `20261130-123227-715` und NTSCRT verwendeten den 640 × 360-Tanzclip und dieselbe `Clean CRT.json`. Die früheren Bedien- und Tonprüfungen bleiben als Vergleich mit 0.30.1 dokumentiert.
+
+| Aufgabe | Tape & Tube `20261130-123227-715` | NTSCRT 0.30.2 für Windows | Beleg | Vorteil oder offener Punkt |
+| --- | --- | --- | --- | --- |
+| Gemeinsames CRT-Preset ausgeben | Referenzexport mit 144 H.264-Bildern bei 24 Bildern/s und 640 × 360. | Der Wiederholungstest lieferte dieselbe Bildanzahl, Bildrate und Auflösung. | Vollständige Dekodierung beider Dateien mit FFprobe. | Der gemeinsame Exportablauf bleibt bestätigt. |
+| Voraussetzung für den Windows-Start vergleichen | Der 0.1.0-Installer stoppte auf der frischen VM wegen fehlendem Visual C++ und Legacy-DirectX. Die mitgelieferte librashader-DLL importiert diese Laufzeitbibliotheken. | Das portable `ntscrt-cli.exe` öffnete den Testclip und erzeugte ein gültiges PNG mit 270 × 480 Pixeln auf derselben VM, während beide Laufzeiten weiterhin fehlten. | `initial-test-transcript.txt` und `ntscrt-0.30.2-clean-transcript.txt` unter `artifacts/windows-acceptance/clean-vm/`. [NTSCRT-Releasehinweise](https://github.com/finnmckenty/NTSCRT/releases/tag/v0.30.2) | Der geringere Startaufwand für NTSCRT ist für den Kommandozeilenlauf bestätigt. |
+| Fehlerbehandlung der Grafik prüfen | Das 0.1.0-Paket verwendet weiter den gepinnten Effektkern aus 0.30.1. | 0.30.2 prüft Grafikgeräte mit einem Testbild, begrenzt hängende Frames und kann die Vorschau bei Geräteverlust neu starten. | [Änderungen von 0.30.1 zu 0.30.2](https://github.com/finnmckenty/NTSCRT/compare/v0.30.1...v0.30.2). | Die neuen Fehlerfälle wurden hier nicht praktisch nachgestellt. |
+
+## Vergleichstest mit NTSCRT vom 30.11.2026
+
+Getestet unter Windows 11 26H2 (Build 26300.10075) mit Tape & Tube `20261130-123227-715` und dem offiziellen Windows-Paket von [NTSCRT 0.30.1](https://github.com/finnmckenty/NTSCRT/releases/tag/v0.30.1). Dessen ZIP-Prüfsumme stimmt mit dem Releasewert überein. Als Quelle diente in beiden Apps derselbe stumme Sechs-Sekunden-Ausschnitt des [gewählten Tanzclips](https://mixkit.co/free-stock-video/silhouettes-of-two-dancers-under-smoke-and-colored-lights-33901/), einmal mit 640 × 360 und einmal als daraus erzeugte 9:16-Fassung mit 540 × 960. Beide Fassungen haben 144 Bilder bei 24 Bildern/s.
+
+| Aufgabe | Tape & Tube | NTSCRT 0.30.1 | Beleg | Vorteil oder offener Punkt |
+| --- | --- | --- | --- | --- |
+| Dasselbe CRT-Preset exportieren | Original-Preset **Clean CRT** geladen und als H.264-MP4 mit 640 × 360 ausgegeben. | Dieselbe JSON-Datei geladen und als H.264-MP4 mit 640 × 360 ausgegeben. | Beide Kommandozeilenexporte sind vollständig dekodierbar. Je 144 Bilder bei 24 Bildern/s, rund sechs Sekunden. | Gemeinsamer Arbeitsablauf bestätigt. Bildgleichheit und Geschwindigkeit waren keine Prüfkriterien. |
+| Einen Look wählen und anpassen | **Baird-Televisor · 30 Zeilen** direkt aus „Looks“ in Expert gewählt. In „Effekte“ anschließend **Fernsehfilm · Kineskop (16 mm)** hinzugefügt. Die Vorschau zeigte beide aktiven Stufen und das veränderte Bild. | **Clean CRT** geladen, den Glitch-Effekt per Option ausgeschaltet und den angepassten Look auf die 9:16-Fassung angewandt. | Sichtprüfung in Tape & Tube. NTSCRT meldete `glitch: off` und lieferte alle 144 Bilder. | Beide Apps erlauben Look-Anpassungen. Die kombinierbaren historischen Bildschirm- und Filmstufen wurden in Tape & Tube praktisch geprüft. |
+| Eigenen Look dauerhaft importieren | „Meine Looks“ und der Import sind in Basic und Expert erreichbar. Ein importierter Look blieb nach erneutem Öffnen der App verfügbar und behielt beim Anwenden Beschnitt und Ausgabegröße des aktuellen Clips. | NTSCRT dokumentiert das Speichern und Laden von Look-JSONs. Eine dauerhafte Aufnahme in eine persönliche Bibliothek blieb im Vergleich offen. | Sichtprüfung der beiden Tape-&-Tube-Reiter und Integrationsbericht des Testbuilds. [NTSCRT-Preset-Dokumentation](https://github.com/finnmckenty/NTSCRT/blob/v0.30.1/README.md#presets) | Der dauerhafte Tape-&-Tube-Import ist bestätigt. |
+| 9:16 in Quellauflösung ausgeben | „Wie Quelle“ übernahm 540 × 960 automatisch. Der App-Export lieferte 144 Bilder in diesen Maßen. | Die lange Kante auf 960 gesetzt. Der Export hatte ebenfalls 540 × 960 und 144 Bilder. | Ausgabedialog und dekodierte Dateien. | Der Vorteil ist die automatische Übernahme der Abmessungen. Derselbe Hochkant-Export ist in beiden Apps möglich. |
+| Vorher und Nachher in einem Video speichern | „Vergleichsvideo exportieren“ schrieb ein MP4 mit Original links und Kinetoskop rechts. Das gesamte Video hat 540 × 960 und 144 Bilder. | Der geprüfte Windows-Stand dokumentiert den verschiebbaren Vergleich in der Vorschau. Sein Exportdialog bietet den bearbeiteten Clip. [NTSCRT-Dokumentation](https://github.com/finnmckenty/NTSCRT/blob/v0.30.1/README.md#exporting) | Sichtprüfung bei Sekunde 3 und vollständige Dekodierung. In beiden Bildhälften gab es null Frames mit mindestens 98 % Pixeln unter dem Helligkeitsschwellenwert 32. | Der Export beider Ansichten in eine Datei ist bestätigt. Für die Präsentation passen beide Hochkantbilder besser auf eine breitere Ausgabefläche. |
+
+Die Testdateien liegen lokal unter `artifacts/windows-acceptance/20261130-123227-715-comparison/`. Die Quelle für diesen Durchgang hat keine Tonspur. Tonprofile und Synchronität gehören zur separaten Abnahme mit einer Quelle mit Ton. Die Installer-Abnahme steht noch aus.
+
+## Tonvergleich mit NTSCRT vom 30.11.2026
+
+Tape & Tube `20261130-123227-715` und [NTSCRT 0.30.1 für Windows](https://github.com/finnmckenty/NTSCRT/releases/tag/v0.30.1) liefen unter Windows 11 26H2. Beide Programme verwendeten dieselbe lokale Sechs-Sekunden-Quelle mit Stereo-Ton, abgeleitet aus Sekunde 14 bis 20 des bereitgestellten Hochkant-Testclips. Der Ausgangsclip und alle Exporte hatten 180 Bilder bei 30 Bildern/s. Die Testdateien verwenden lokales Material. Die Tanzclips bleiben die öffentlichen Bildbeispiele.
+
+| Aufgabe | Tape & Tube | NTSCRT 0.30.1 | Beleg | Vorteil oder offener Punkt |
+| --- | --- | --- | --- | --- |
+| Quellton übernehmen | Stereo, 6,000 s im Export. | Stereo, 6,037 s im Export. | Beide Dateien vollständig dekodiert. An drei Stellen ein gleichbleibender Versatz von 0 ms bei Tape & Tube und rund +21,3 ms bei NTSCRT gegenüber dieser Testquelle. | Der Messwert gilt für diesen Clip und die geprüften Exporte. |
+| TV-Lautsprecher, VHS-Mono und Filmton ausgeben | Alle drei Dateien enthalten Mono-Ton. Der Tieftonanteil unter 180 Hz relativ zum Sprachband 500–2100 Hz beträgt −6,2 dB beim TV-Profil, +2,4 dB bei VHS-Mono und −0,3 dB bei Filmton. | Getesteter MP4-Export mit Stereo-Quellton. | FFmpeg-dekodierte Audiodaten und Spektralmessung. Quellton zum Vergleich +2,7 dB. | In diesem Clip ist das TV-Profil am deutlichsten vom Quellton abgesetzt. Filmton liegt zwischen TV und VHS-Mono. |
+| Synchronität mit aktiver Tonbearbeitung prüfen | Abweichung an den drei Messpunkten höchstens 0,083 ms. | Für den Vergleich steht der oben geprüfte Stereo-Export zur Verfügung. | Kreuzkorrelation im Band 500–2100 Hz bei 1,0, 2,5 und 4,5 s. Messauflösung rund 0,083 ms. | Die Tonprofile behielten beim getesteten Export die Zeitleiste der Quelle bei. |
+
+Lokale Messwerte und Dateien: `artifacts/windows-acceptance/20261130-123227-715-audio/`. Das geprüfte Material liefert eine technische Funktionskontrolle. Die Unterschiede in der Wahrnehmung hängen vom Tonmaterial ab.
+
+## Installer-Kandidat 0.1.0
+
+Am 30.11.2026 als lokaler Releasekandidat unter `artifacts/releases/20261130-124919-524/` gebaut. Die Programmdatei meldet Version 0.1.0. Die SHA-256-Prüfsumme des Setups stimmt mit dem Installer-Manifest überein. Die Abnahme dieses unveränderten Installers auf einer frischen Windows-Installation wurde am 02.12.2026 abgeschlossen.
+
+Für die Abnahme wurde am 30.11.2026 eine separate Windows-11-Pro-VM aus dem vorhandenen x64-Installationsmedium (Build 26300.9457, de-DE) angelegt. Sie verwendet einen eigenen Datenträger. Der bestehende Testgast bleibt erhalten. Der unveränderte 0.1.0-Installer und die lokalen Testdateien stehen der neuen VM über eine schreibgeschützte Freigabe zur Verfügung.
+
+Am 02.12.2026 bestätigte der erste Durchlauf unter Windows 11 26H2 (26300.9457), dass Visual C++, Legacy-DirectX und FFmpeg fehlten. Das Setup erkannte beide fehlenden Pflichtkomponenten und brach den unbeaufsichtigten Installationsversuch ab. Der SHA-256-Wert des in der VM benutzten Setups entspricht dem Releasekandidaten. Prüfbericht: `artifacts/windows-acceptance/clean-vm/initial-test-transcript.txt`.
+
+| Aufgabe | Tape & Tube 0.1.0 | NTSCRT 0.30.1 | Beleg | Vorteil oder offener Punkt |
+| --- | --- | --- | --- | --- |
+| Windows-Auslieferung vorbereiten | Installierbare EXE mit passendem Quellarchiv und Prüfsummendatei erstellt. | Windows-ZIP zum Entpacken und direkten Start. | Setup- und Release-Manifest. [NTSCRT-Windows-Release](https://github.com/finnmckenty/NTSCRT/releases/tag/v0.30.1) | Der Kandidat wurde anschließend auf einem frischen Windows geprüft. |
+| Paket in getrenntem Verzeichnis starten | Mit FFmpeg 9.0.2 bestanden die isolierten Effekt-, Video-, Export-, Ausgabe-, Sprach- und Updateprüfungen. Der Test bestätigte auch eigene Komponentenpfade. | Das veröffentlichte Windows-ZIP wurde im obigen Vergleichstest benutzt. | `package-validation.json` im Releasekandidaten. | Der portable Paketlauf ist verifiziert. Die Installer-Abnahme ist separat. |
+| Externen FFmpeg-Build prüfen | Der kurze Testclip mit früh endender Tonspur blieb mit der lokal vorhandenen FFmpeg-Entwicklungsversion `N-128251-g6d1bfd7609` im Export hängen. Das ließ sich mit dem vorigen Tape-&-Tube-Build ebenfalls reproduzieren. Mit dem im Setup angebotenen FFmpeg 9.0.2 schrieb der Kandidat alle 12 Bilder. | Diese Kombination wurde nicht erneut in NTSCRT geprüft. | Erster Pakettest und gezielte Kontrollläufe. | FFmpeg 9.0.2 ist der geprüfte Kandidat für die Installer-Abnahme. Die Ursache des Hängers mit der Entwicklungsversion ist offen. |
+
+| Frischer Windows-Start, 02.12.2026 | Tape & Tube 0.1.0 | NTSCRT 0.30.2 | Beleg |
+| --- | --- | --- | --- |
+| Fehlende Laufzeiten prüfen | Native Prüfung meldet fehlendes Visual C++ und Legacy-DirectX. Das Setup stoppt vor der Installation. Auch FFmpeg fehlt im Ausgangszustand. | NTSCRT 0.30.2 rendert auf derselben frischen VM ein gültiges Testbild über die Kommandozeile. | Prüfberichte der Windows-11-VM und [NTSCRT-Windows-Release](https://github.com/finnmckenty/NTSCRT/releases/tag/v0.30.2). |
+| Laufzeiten nachinstallieren und Video-Werkzeuge einrichten | Der Nutzer bestätigte die Microsoft-Installationsschritte. Danach meldete die Komponentenerkennung beide Laufzeiten als vorhanden. Setup lud FFmpeg 9.0.2 über die Download-Auswahl, prüfte die SHA-256-Summe und installierte `ffmpeg.exe` und `ffprobe.exe`. | Die portable Windows-Ausgabe bringt ihre Videoanbindung mit und benötigt kein Visual C++ Redistributable. | `setup-ffmpeg.log` protokolliert Prüfmaske `0`, verifizierten Download und erfolgreiche Installation. [NTSCRT-Windows-Release](https://github.com/finnmckenty/NTSCRT/releases/tag/v0.30.2) |
+| Installierte App starten und mit Ton exportieren | Die Startmenü-Verknüpfung startete die installierte App. Die installierte Kommandozeile exportierte den Hochkant-Testclip mit 540 × 960, 180 Bildern und sechs Sekunden Stereo-Ton. Bild und Ton starteten bei null. An drei Messpunkten stimmte die exportierte Tonspur im Zeitraster von rund 0,083 ms mit der Quelle überein. | NTSCRT 0.30.2 exportierte den gemeinsamen CRT-Testclip auf dem Entwicklungsrechner und ein Einzelbild in der frischen VM. Der vollständige Export des Hochkantclips mit den NTSCRT-Standardeinstellungen überschritt das Zeitlimit in der VM. Die Abläufe hatten unterschiedliche Effekteinstellungen. | `installer-result.json`, `av-measurements.json` und `ntscrt-0.30.2-export-transcript.txt`. Messpunkte bei 1,0, 2,5 und 4,5 s. |
+| Testinstallation entfernen | Der Deinstallationslauf entfernte Programm, mitinstalliertes FFmpeg, Startmenü-Verknüpfung und Windows-Deinstallationseintrag. | Das Windows-ZIP liefert keinen Deinstallationsassistenten mit. | `uninstall.log` und Prüfung der Dateien, Verknüpfung und Registrierung nach dem Test. |
+
+Private Abnahmeprotokolle und Testdateien liegen unter `artifacts/windows-acceptance/clean-vm/final-evidence/`. Der Installer und die zum Release gehörenden Archive wurden für den Durchlauf unverändert verwendet.
+
+## Praxistest vom 30.11.2026
+
+Im unveränderten Entwicklungsbuild `20261130-104120-257` lief ein vollständiger Durchgang mit dem vorhandenen Hochkant-Ausschnitt aus Sekunde 14 bis 18. **Basic → Britisches Röhrenfernsehen · 405 Zeilen** wurde in **Expert → Filmaufnahme** um **Kineskop (16 mm)** ergänzt. Mit **Tonbearbeitung**, **Wie Bildlook** und der Vorschau **Nebeneinander** wurde aus der App ein Vergleichsvideo mit einer Gesamtfläche von 1920 × 1080 exportiert.
+
+- Das lokale H.264-MP4 enthält alle 119 Bilder bei 30 Bildern/s und eine hörbare Mono-AAC-Spur. Bild und Ton beginnen bei null und haben jeweils 3,967 Sekunden Dauer. Der Tonvergleich an drei Stellen ergab nach Abzug des Quellversatzes eine Abweichung unter 0,5 ms im Messraster von 0,25 ms.
+- Beide Bildhälften ließen sich vollständig dekodieren. Keine Hälfte enthielt ein Bild mit mindestens 98 Prozent nahezu schwarzen Pixeln. Das Hochkant-Original steht links, das abgefilmte 405-Zeilen-Bild rechts.
+- Bei der getesteten Fenstergröße war für **Filmaufnahme** ein Scrollen bis weiter unten in der Expert-Liste nötig. Der Vorher-nachher-Export zeigt die unterschiedlichen Bildformate mit schwarzen Rändern.
+- Lokale Dateien liegen in `artifacts/windows-acceptance/20261130-104120-257/`. Der Test verwendete den vorhandenen Build.
+
+Folgetest im Entwicklungsbuild `20261130-105319-785`. Die Schaltfläche **Filmaufnahme** oben in **Expert → Effekte** scrollt zur bestehenden Auswahl und setzt den Tastaturfokus dorthin. In der App geprüft: Die Auswahl ist nach einem Klick sichtbar, bleibt auf dem vorherigen Wert und lässt sich per Tastatur öffnen. 236 Integrationsprüfungen bestanden. [WPF-Navigation im Scrollbereich](https://github.com/dotnet/dotnet-api-docs/blob/main/xml/System.Windows/FrameworkElement.xml)
+
+Im Entwicklungsbuild `20261130-120109-497` mit dem Basic/Expert-Umschalter gebündelt. Die zusätzliche Schaltfläche **Filmaufnahme** oben in **Expert → Effekte** wurde entfernt. Die Auswahl in der Effektliste ist weiterhin vorhanden. Der Umschalter zeigt den aktiven Modus und wechselt ihn per Klick. Beide Modi wurden nach einem Neustart korrekt wiederhergestellt. Die laufende Wiedergabe mit Ton, die Bildposition, der Look und ein geöffneter Ausgabereiter blieben beim Umschalten erhalten. 239 Integrations- und 121 Sprachprüfungen bestanden.
 
 ## Prüfungen mit realem Material
+
+Für die frühere Abnahme vom 24.11.2026 wurden die Testbuilds `20261124-085522-688` und `20261123-153413-457` verwendet. Ausgangspunkt waren der bereits bereitgestellte Hochkantclip und das CRTsim-Preset aus der früheren Fehleranalyse. Das Material und die daraus erzeugten Dateien bleiben lokal.
 
 Der Referenzclip läuft 24,797 Sekunden und enthält 744 H.264-Bilder und eine AAC-Tonspur. Die Quelldatei speichert 1920 × 1080 Pixel mit einer 90°-Drehinformation. Der Export wird mit 960 × 1707 Pixeln angefordert. MP4 ergänzt eine Pixelzeile für gerade Kodiermaße.
 
@@ -80,3 +161,15 @@ Ein zweiter Test mit demselben Installer bestätigte den optionalen Download von
 Der Entwicklungsstand mit Vergleichsexport, Vorschauton und korrigiertem Effektwechsel wurde unter `artifacts/releases/20261126-093903-237` als lokaler Entwurf gepackt. Der Entwurf trägt die bestehende Versionskennung 0.1.0-beta.4. Alle drei SHA-256-Prüfsummen stimmen. Das portable Paket bestand in einem separaten Verzeichnis 302 Prüfungen mit FFmpeg 9.0.2, darunter 79 Exportprüfungen und 121 Sprachprüfungen. Eine vorhandene Windows-Installation wurde für die Prüfung nicht angetastet. Der Installationslauf auf einem frischen System steht für diesen Entwurf aus.
 
 Ein separater Größenvergleich mit gleichem Setup-Rezept ergab 66.711.594 Byte mit gebündelter Laufzeit und 22.064.385 Byte mit externer .NET-Laufzeit. Die App der Messfassung bestand 16 Effektprüfungen mit der bereits installierten x64-Desktoplaufzeit 10.0.15. Die .NET-Prüfseite des schlanken Installers und die Nachinstallation einer fehlenden Laufzeit stehen aus. Die Messdatei ist für den Größenvergleich vorgesehen.
+
+## Beta.5-Kandidat vom 26.11.2026
+
+Der lokale Windows-x64-Installer mit gebündelter .NET-Laufzeit und NTSCRT 0.29.2 liegt mit portablem Paket und passendem Quellpaket unter `artifacts/releases/20261126-101828-991`. Alle drei SHA-256-Prüfsummen stimmen. Das isoliert gestartete portable Paket bestand 303 Prüfungen mit FFmpeg 9.0.2, darunter Vergleichsexport mit Ton und CRT Aperture ohne interne Verkleinerung. Die separat ausgeführten Setup-Hilfsprogramme erkannten die vorhandenen Microsoft-Laufzeiten und akzeptierten das FFmpeg-9.0.2-Paar. Ein Ordner ohne Medienwerkzeuge wurde abgelehnt.
+
+Der Nutzer hat den Kandidaten am 26.11.2026 in der vorhandenen Windows-11-VM installiert, die App gestartet und den Hochkantclip als Video ausgegeben. Der Export mit „Wie Vorschau“ hatte 960 × 1708 Pixel. Die anschließende Deinstallation wurde vom Nutzer bestätigt.
+
+Eine erneute Prüfung des entpackten Beta.5-Pakets mit separat bereitgestellten Testdaten bestand alle 216 Integrationsprüfungen. Der Vorschauton startete beim Basic-Look-Wechsel mit dem neu dargestellten Bild, und die Wiedergabe lief mit aktivem Audiotakt weiter. Der Exporttest prüfte für das Nebeneinander-MP4 beide Bildhälften, die gewählte Gesamtgröße und den erhaltenen Tonversatz der Quelle. Im jüngsten passenden Hochkant-Export im Austauschordner ließen sich alle 744 Bilder dekodieren. Kein Bild bestand zu mindestens 98 Prozent aus nahezu schwarzen Pixeln. Zwischen Sekunde 14 und 20 betrug der größte Sprung der mittleren Bildhelligkeit 5,73 auf einer Skala von 0 bis 255.
+
+Am 26.11.2026 bestätigte der Nutzer den Setup-Durchlauf auf frisch eingerichtetem Windows 11 mit Installation aller benötigten Komponenten (Visual C++, DirectX und FFmpeg). Die App startete anschließend und öffnete den Hochkantclip. Beim Look „VHS auf Röhre“ meldete der Verarbeitungskern fehlende Compute-Shader. VirtualBox meldete für die laufende VM VBoxSVGA mit eingeschalteter 3D-Beschleunigung und installierten Gasterweiterungen. Die Effektprüfungen des Beta.5-Pakets liefen auf dem Entwicklungsrechner.
+
+Der geprüfte Installer und das passende Quellpaket wurden am 26.11.2026 als [öffentliche Vorabversion](https://github.com/emgeka/tape-and-tube/releases/tag/v0.1.0-beta.5) veröffentlicht. Alle drei öffentlichen Downloads wurden anonym geladen und per SHA-256 geprüft.

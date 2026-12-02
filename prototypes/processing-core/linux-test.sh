@@ -44,11 +44,14 @@ fetch_extract shaders.zip e219396f38deec9a762fb6ef1c5d690fcd36e90e64e66a1c782fbb
 shader_source="$upstream_root/librashader-76462c030b75c4f2d56e5386c3d4d7d1128318b8"
 apply_prepared_patch() {
     local source_root="$1" patch_file="$2"
-    if ! GIT_CEILING_DIRECTORIES="$upstream_root" git -C "$source_root" apply --reverse --check "$patch_file" 2>/dev/null; then
-        GIT_CEILING_DIRECTORIES="$upstream_root" git -C "$source_root" apply "$patch_file"
+    shift 2
+    if ! GIT_CEILING_DIRECTORIES="$upstream_root" git -C "$source_root" apply "$@" --reverse --check "$patch_file" 2>/dev/null; then
+        GIT_CEILING_DIRECTORIES="$upstream_root" git -C "$source_root" apply "$@" "$patch_file"
     fi
 }
-apply_prepared_patch "$shader_source" "$engine_source/port/librashader-wgpu-push-constants.patch"
+for file in filter_chain.rs graphics_pipeline.rs; do
+    apply_prepared_patch "$shader_source" "$engine_source/port/librashader-wgpu-push-constants.patch" "--include=librashader-runtime-wgpu/src/$file"
+done
 export CARGO_TARGET_DIR="$project_root/artifacts/core-prototype/target"
 apply_prepared_patch "$engine_source" "$proto_root/engine-adapter/host-lifecycle.patch"
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"

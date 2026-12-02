@@ -2,7 +2,7 @@
 use anyhow::{Context, Result, ensure};
 use ntscrt_engine::glitch::{
     DECK_KEYS, DECKS, GlitchSettings, Kind, PARAMS, TAPE_KEYS, TAPES, VCR_ID, VcrCondition,
-    params::param,
+    params::{CONNECTION_KEYS, CONNECTIONS, param},
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -67,5 +67,6 @@ pub fn describe() -> Value {
             "percent": percent, "unit": unit, "help": p.help })
     }).collect();
     json!({ "parameters": parameters, "tapes": conditions(&TAPES, &TAPE_KEYS),
-        "decks": conditions(&DECKS, &DECK_KEYS) })
+        "decks": conditions(&DECKS, &DECK_KEYS),
+        "connections": conditions(&CONNECTIONS, &CONNECTION_KEYS) })
 }

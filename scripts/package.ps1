@@ -15,6 +15,7 @@ try {
     & $Cargo @CargoArguments
     Assert-NativeExit 'Native Bibliothek bauen'
     Copy-Item -LiteralPath 'native/target/release/ntscrt_ntsc.dll' -Destination 'runtime/ntscrt_ntsc.dll' -Force
+    & "$PSScriptRoot/build-pal.ps1"
     $PublishArguments = @('publish','src/Ntscrt.Windows/Ntscrt.Windows.csproj','-c','Release','-r','win-x64','--self-contained','true',
         '--output',$PackageDirectory,'-p:PublishSingleFile=false','-p:PublishTrimmed=false','-p:DebugType=None','-p:DebugSymbols=false')
     if ($Offline) { $PublishArguments += '--no-restore' }
@@ -120,6 +121,9 @@ try {
     Copy-Item -LiteralPath 'prototypes/processing-core/upstream-sources.json','prototypes/processing-core/engine-adapter/host-lifecycle.patch' -Destination $CoreSources
     New-Item -ItemType Directory -Force (Join-Path $SourceDirectory 'native') | Out-Null
     Copy-Item -LiteralPath 'native/Cargo.toml','native/Cargo.lock' -Destination (Join-Path $SourceDirectory 'native')
+    Copy-Item -LiteralPath 'native/pal' -Destination (Join-Path $SourceDirectory 'native') -Recurse
+    Copy-Item -LiteralPath 'native/pal/vendor/PAL-CRT/LICENSE' -Destination (Join-Path $PackageDirectory 'licenses/PAL-CRT-LICENSE.txt')
+    Copy-Item -LiteralPath 'native/pal/upstream.json' -Destination (Join-Path $PackageDirectory 'licenses/PAL-CRT-source.json')
     Copy-Item -LiteralPath '.github' -Destination (Join-Path $SourceDirectory '.github') -Recurse
     Get-ChildItem -LiteralPath 'docs' -File -Filter '*.md' | Copy-Item -Destination (Join-Path $SourceDirectory 'docs')
     Copy-Item -LiteralPath 'docs/shader-license-audit.json','docs/shader-license-evidence.json','docs/librashader-release-evidence.json' -Destination (Join-Path $SourceDirectory 'docs')

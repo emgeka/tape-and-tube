@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 
@@ -6,6 +7,166 @@ namespace Ntscrt.Windows;
 
 public partial class MainWindow
 {
+    internal static async Task CheckPersonalLookLibraryAsync(string input, string directory,
+        Action<bool, string> check, CancellationToken token)
+    {
+        var folder = Path.Combine(directory, "personal-looks", Guid.NewGuid().ToString("N"));
+        var nextInput = Path.Combine(directory, "personal-look-portrait.mp4");
+        await MediaTools.CaptureAsync("ffmpeg", ["-v", "error", "-nostdin", "-y", "-f", "lavfi",
+            "-i", "testsrc2=size=64x96:rate=6:duration=0.5", "-f", "lavfi", "-i", "sine=frequency=440:duration=0.5",
+            "-c:v", "mpeg4", "-q:v", "2", "-c:a", "aac", nextInput], token);
+        var app = Application.Current;
+        var shutdownMode = app.ShutdownMode;
+        app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        MainWindow? window = null;
+        try
+        {
+            const string name = "PAL · Persönlicher Look";
+            window = new MainWindow(folder);
+            await window.LoadVideo(input);
+            window.ApplyBasicLook(BasicLookCatalog.Groups.SelectMany(group => group.Looks).Single(look => look.Id == "pal-weak-reception"));
+            window.PalNoiseChoice.Value = 8;
+            window.SoundProfileChoice.SelectedIndex = SoundCustom;
+            window.SoundHighCutChoice.Value = 2700;
+            window.RestoreCrop(new SourceCrop("1:1"));
+            window.RestoreOutput(new OutputSettings(640, 480));
+            window._debounce.Stop();
+            var personal = window.CaptureLook(includeGeometry: false) with { Name = name };
+            PersonalLookLibrary.Save(folder, personal, replace: false);
+            check(PersonalLookLibrary.Exists(folder, name.ToUpperInvariant()), "A personal look name has a stable case-insensitive file key");
+            try
+            {
+                PersonalLookLibrary.Save(folder, personal with { Name = name.ToUpperInvariant() }, replace: false);
+                check(false, "A duplicate personal look requires explicit replacement");
+            }
+            catch (IOException)
+            {
+                check(true, "A duplicate personal look requires explicit replacement");
+            }
+            check(LookPreset.Parse(personal.ToJson(), window._shaders.Keys) is
+                { Name: name, Crop: null, Output: null, Pal.Noise: 8, Sound.HighCutHz: 2700 },
+                "A personal JSON export stores picture and sound settings without project geometry");
+            var importPath = Path.Combine(directory, "Personal look from a project.json");
+            File.WriteAllText(importPath, window.CaptureLook(includeGeometry: true).ToJson());
+            var imported = window.ReadPersonalLookImport(importPath);
+            check(imported is { Name: "Personal look from a project", Version: 5, Crop: null, Output: null,
+                Pal.Noise: 8, Sound.HighCutHz: 2700 }, "Import reuses the look settings and suggests the filename when unnamed");
+            window.StorePersonalLook(imported);
+
+            window.ScreenLoopEnabled.IsChecked = true;
+            window._screenLoopSeconds = 3.5;
+            window._screenLoopValues["center_x"] = 0.35;
+            PersonalLookLibrary.Save(folder, window.CaptureLook(includeGeometry: false) with { Name = "Feedback" }, replace: false);
+            File.WriteAllText(Path.Combine(folder, "unreadable.json"), "{");
+            window.Close();
+            window = null;
+
+            window = new MainWindow(folder);
+            await window.LoadVideo(nextInput);
+            var crop = new SourceCrop("4:3", X: 0.25);
+            var output = new OutputSettings(1080, 1920);
+            window.RestoreCrop(crop);
+            window.RestoreOutput(output);
+            window.SoundProcessingChoice.IsChecked = true;
+            window.WorkspaceModeSwitch.IsChecked = false;
+            ClickLook(name);
+            window._debounce.Stop();
+            var loaded = window.Settings(preview: false);
+            check(window.PersonalLooks.Children.Count == 3,
+                "A new window lists saved and imported looks and skips an invalid JSON file");
+            check(loaded is { Crt: true, Ntsc: false, Pal.Noise: 8, Sound.HighCutHz: 2700, Analog.Reception: true },
+                $"Basic applies the saved PAL and sound settings. Status: {window.Status.Text}; PAL: {loaded.Pal}; sound: {loaded.Sound}");
+            check(loaded.Crop == crop && loaded.Output == output,
+                $"Basic preserves the second clip's crop and output size. Crop: {loaded.Crop}; output: {loaded.Output}");
+            ClickLook("Feedback");
+            window._debounce.Stop();
+            check(window.InScreenLoop && window._screenLoopSeconds == 3.5 && window.Settings().ScreenLoop?["center_x"] == 0.35,
+                "A personal look restores Screen Loop parameters and its still duration");
+            window.WorkspaceModeSwitch.IsChecked = true;
+            window.WorkspaceTabs.SelectedItem = window.BasicTab;
+            ClickLook(imported.Name!);
+            window._debounce.Stop();
+            var expert = window.Settings(preview: false);
+            check(window.BasicTab.Visibility == Visibility.Visible && window.WorkspaceModeSwitch.IsChecked == true &&
+                window.EffectControls.IsEnabled && expert is { Pal.Noise: 8, Sound.HighCutHz: 2700 } &&
+                expert.Crop == crop && expert.Output == output,
+                "Expert uses the same library and applies the persistent import with editable effects and current geometry");
+            window._workspaceModeChanged = false;
+
+            void ClickLook(string title)
+            {
+                window.PersonalLooks.Children.OfType<DockPanel>().SelectMany(row => row.Children.OfType<Button>())
+                    .Single(button => button.Tag is LookPreset preset && preset.Name == title)
+                    .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            }
+        }
+        finally
+        {
+            window?.Close();
+            app.ShutdownMode = shutdownMode;
+        }
+    }
+
+    internal static async Task CheckOutputChoicesAsync(string directory, Action<bool, string> check, CancellationToken token)
+    {
+        var landscape = Path.Combine(directory, "match-source-landscape.mp4");
+        var portrait = Path.Combine(directory, "match-source-portrait.mp4");
+        var export = Path.Combine(directory, "match-source-export.mp4");
+        await MediaTools.CaptureAsync("ffmpeg", ["-v", "error", "-nostdin", "-y", "-f", "lavfi",
+            "-i", "testsrc2=size=1920x1080:rate=4:duration=0.5", "-c:v", "mpeg4", "-q:v", "5", landscape], token);
+        await MediaTools.CaptureAsync("ffmpeg", ["-v", "error", "-nostdin", "-y", "-display_rotation", "90",
+            "-i", landscape, "-c", "copy", portrait], token);
+
+        var app = Application.Current;
+        var shutdownMode = app.ShutdownMode;
+        app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var window = new MainWindow();
+        try
+        {
+            IEnumerable<OutputSizeOption> Sizes() => window.OutputChoice.Items.OfType<OutputSizeOption>();
+            await window.LoadVideo(portrait);
+            window._debounce.Stop();
+            check(window.SelectedOutputMode == OutputSizeMode.Preview, "Match preview remains the default output size");
+            var presets = Sizes().Where(option => option.Mode == OutputSizeMode.Preset).Select(option => option.Size);
+            check(presets.SequenceEqual(new OutputSettings[] { new(720, 1280), new(1080, 1920), new(2160, 3840),
+                new(1280, 720), new(1920, 1080), new(3840, 2160) }), "Portrait source lists all portrait output sizes before landscape sizes");
+            window.OutputChoice.SelectedItem = Sizes().Single(option => option.Size == new OutputSettings(1080, 1920));
+            check(window.Settings().Output == new OutputSettings(1080, 1920), "Portrait preset selects its fixed output size");
+
+            window.SnapScanlinesChoice.IsChecked = true;
+            window.OutputChoice.SelectedItem = Sizes().Single(option => option.Mode == OutputSizeMode.Source);
+            var crop = new SourceCrop("1:1");
+            window.RestoreCrop(crop);
+            window.OutputFitChoice.SelectedIndex = 1;
+            window.ComparisonExportChoice.IsChecked = true;
+            window._debounce.Stop();
+            var settings = window.Settings(preview: false);
+            check(settings.Output == new OutputSettings(1080, 1920, OutputFit.Crop) && settings.Crop == crop &&
+                !settings.SnapScanlines && !window.SnapScanlinesChoice.IsEnabled && window.OutputSizeInfo.Text.Contains("1080 × 1920"),
+                "Match source uses the oriented source canvas with the chosen crop and comparison layout");
+            await VideoExporter.ExportAsync(portrait, export, settings, cancellation: token, overwrite: true, sideBySide: true);
+            await using (var result = await VideoSource.OpenAsync(export, token))
+                check(result.Info is { Width: 1080, Height: 1920, FrameCount: 2 }, "Portrait comparison MP4 has the selected source dimensions");
+
+            await window.LoadVideo(landscape);
+            window._debounce.Stop();
+            check(window.SelectedOutputMode == OutputSizeMode.Source && window.Settings().Output == new OutputSettings(1920, 1080, OutputFit.Crop) &&
+                Sizes().First(option => option.Mode == OutputSizeMode.Preset).Size == new OutputSettings(1280, 720),
+                "Match source follows a new landscape source and reorders the presets");
+            await VideoExporter.ExportAsync(landscape, export, window.Settings(preview: false), cancellation: token, overwrite: true);
+            await using (var result = await VideoSource.OpenAsync(export, token))
+                check(result.Info is { Width: 1920, Height: 1080, FrameCount: 2 }, "Landscape MP4 has the selected source dimensions");
+            window.RestoreOutput(new OutputSettings(720, 1280));
+            check(window.SelectedOutputMode == OutputSizeMode.Preset && window.Settings().SnapScanlines,
+                "Restoring a portrait preset selects its option and restores the previous scanline preference");
+        }
+        finally
+        {
+            window.Close();
+            app.ShutdownMode = shutdownMode;
+        }
+    }
+
     internal static Dictionary<string, RenderSettings> CheckBasicLookSelection(Action<bool, string> check)
     {
         var app = Application.Current;
@@ -23,18 +184,30 @@ public partial class MainWindow
             check(window.ComparisonExportActive && window.OutputSizeInfo.Text.Contains("176 × 144") &&
                 window.SideBySideComparison.IsChecked == false, "Comparison export shows the total size independently of preview mode");
             window.ComparisonExportChoice.IsChecked = false;
+            window.SoundProcessingChoice.IsChecked = true;
             var settings = new Dictionary<string, RenderSettings>();
             foreach (var button in window.BasicLooks.Children.OfType<Button>())
             {
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent, button));
                 settings.Add((string)button.Tag, window.Settings(preview: false));
             }
-            check(settings.Count == 12 && window.BasicLooks.Children.OfType<TextBlock>().Count() == 4 &&
+            check(settings.Count == 19 && window.BasicLooks.Children.OfType<TextBlock>().Count() == 7 &&
                 settings.Values.All(value => value.Crop == crop && value.Output == output),
-                "All twelve Basic looks in four categories preserve the source crop and output size");
+                "All nineteen Basic looks in seven categories preserve the source crop and output size");
+            check(window.BasicLooks.Children.OfType<Button>().All(card =>
+                card.Content is StackPanel content && content.Children.Count == 3 &&
+                content.Children.OfType<TextBlock>().Count() == 3),
+                "All built-in Basic cards use the same title, description and credit layout");
+            var animatedCard = window.BasicLooks.Children.OfType<Button>()
+                .Single(card => (string)card.Tag == "ntscrt-glitchy-title-screen");
+            check(((TextBlock)((StackPanel)animatedCard.Content).Children[1]).Text ==
+                (string)Application.Current.Resources["BasicGlitchyTitleDescription"] &&
+                settings["ntscrt-glitchy-title-screen"].ImportedLook is { KeyframeCount: > 0, Seconds: 5 },
+                "The animated card describes the look and retains its original five-second timeline");
             check(settings["baird-30"].Display == HistoricalDisplay.Baird30 &&
                 settings["british-405"].Display == HistoricalDisplay.British405 &&
-                settings["kinescope"] is { Display: HistoricalDisplay.None, Film: true, Crt: false } &&
+                settings["kinescope"] is { Display: HistoricalDisplay.None, Film: FilmCapture.Kinescope, Crt: false } &&
+                settings["kinetoscope"] is { Display: HistoricalDisplay.None, Film: FilmCapture.Kinetoscope, Crt: false, Ntsc: false } &&
                 settings["vhs-crt"].Display == HistoricalDisplay.None, "Basic presets switch between distinct historical profiles and the standard effects");
             window.BasicLooks.Children.OfType<Button>().Single(button => (string)button.Tag == "baird-30")
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -43,23 +216,77 @@ public partial class MainWindow
                 window.ReceptionEnabled.IsEnabled && !window.CrtCard.IsEnabled && !window.SnapScanlinesChoice.IsEnabled,
                 "A historical display accepts reception effects and takes the place of the CRT shader");
             window.FilmCaptureChoice.SelectedIndex = 1;
-            check(window.Settings() is { Display: HistoricalDisplay.Baird30, Film: true }, "Expert mode can film a historical display");
+            check(window.Settings() is { Display: HistoricalDisplay.Baird30, Film: FilmCapture.Kinescope }, "Expert mode can film a historical display");
             window.HistoricalDisplayChoice.SelectedIndex = (int)HistoricalDisplay.None;
             window.CrtEnabled.IsChecked = true;
-            check(window.Settings() is { Display: HistoricalDisplay.None, Crt: true, Film: true } && window.CrtCard.IsEnabled,
+            check(window.Settings() is { Display: HistoricalDisplay.None, Crt: true, Film: FilmCapture.Kinescope } && window.CrtCard.IsEnabled,
                 "Expert mode can film a CRT shader");
             window.FilmCaptureChoice.SelectedIndex = 0;
-            check(window.Settings() is { Display: HistoricalDisplay.None, Film: false, Analog.Reception: true } &&
+            check(window.Settings() is { Display: HistoricalDisplay.None, Film: FilmCapture.None, Analog.Reception: true } &&
                 window.SnapScanlinesChoice.IsEnabled, "Turning off film preserves the other chosen effects");
             check(settings["used-vhs"].Analog is { Vcr: true, Reception: false } &&
                 settings["antenna-ghost"].Analog is { Vcr: false, Reception: true } &&
                 settings["vhs-crt"].Analog == null && settings["minidv"].Digital != null,
                 "Basic looks use distinct VCR, reception and digital stages");
+            check(settings["pal-television"] is { Pal: { DelayLine: true }, Crt: true, Ntsc: false } &&
+                settings["vhs-crt"] is { Pal: null, Crt: true, Ntsc: true }, "Basic PAL and NTSC choose separate signal standards");
+            check(settings["pal-television"].Sound == SoundSettings.Television && settings["pal-television"].Analog == null &&
+                settings["pal-weak-reception"] is { Pal: { DelayLine: false, PhaseError: 2 }, Analog.Reception: true, Ntsc: false } &&
+                settings["pal-weak-reception"].Sound == SoundSettings.WeakReception,
+                "One click selects the clear or weak PAL picture together with its matching sound");
+            window.PalEnabled.IsChecked = true;
+            window.PalPhaseChoice.SelectedIndex = 2;
+            window.PalDelayLineChoice.IsChecked = true;
+            window.PalNoiseChoice.Value = 8;
+            check(window.Settings() is { Pal: { PhaseError: 2, DelayLine: true, Noise: 8 }, Ntsc: false },
+                "Expert PAL uses the phase, delay-line and noise controls");
+            window.NtscEnabled.IsChecked = true;
+            check(window.Settings() is { Pal: null, Ntsc: true }, "Selecting NTSC in Expert turns off PAL");
+            window.VcrEnabled.IsChecked = true;
+            var expert = window.Settings(preview: false);
+            foreach (var profile in CrtDisplayProfile.Profiles)
+            {
+                var basic = settings[profile.Id];
+                check(basic is { Crt: true, Ntsc: false, Analog: null } && basic.Pal == settings["pal-television"].Pal &&
+                    basic.Sound == SoundSettings.Television && basic.Shader == window._shaders[profile.Shader] &&
+                    profile.Matches(profile.Shader, basic.ShaderValues), $"{profile.Id} uses clear PAL and its own CRT settings in Basic");
+
+                var item = window.CrtProfileChoice.Items.OfType<ComboBoxItem>().Single(option => ReferenceEquals(option.Tag, profile));
+                window.CrtProfileChoice.SelectedItem = item;
+                var applied = window.Settings(preview: false);
+                check(applied.Shader == basic.Shader && profile.Matches(profile.Shader, applied.ShaderValues) &&
+                    applied.Ntsc == expert.Ntsc && applied.NtscJson == expert.NtscJson && applied.Pal == expert.Pal &&
+                    applied.Analog is { Vcr: true } && applied.Analog.Values.SequenceEqual(expert.Analog!.Values) &&
+                    applied.Sound == expert.Sound && applied.Output == expert.Output && applied.Crop == expert.Crop &&
+                    applied.RetroWidth == expert.RetroWidth && applied.Scale == expert.Scale,
+                    $"{profile.Id} changes just the CRT shader and parameters in Expert");
+
+                var saved = LookPreset.Parse(window.CaptureLook(includeGeometry: false).ToJson(), window._shaders.Keys);
+                window.ShaderChoice.SelectedItem = "crt-easymode";
+                check(window.CrtProfileChoice.SelectedIndex == 0, "Selecting a different shader clears the named CRT profile");
+                window.ApplyLookPreset(saved, preserveGeometry: true);
+                check(ReferenceEquals(window.CrtProfileChoice.SelectedItem, item) && profile.Matches(saved.Shader, saved.Parameters),
+                    $"{profile.Id} is restored from the saved shader parameters");
+            }
             check(settings["ntscrt-clean-vhs"].ImportedLook is { Crt: false, KeyframeCount: 0 } &&
                 settings["ntscrt-clean-crt"].ImportedLook is { Crt: true, KeyframeCount: 0 } &&
                 settings["ntscrt-aperture-mask"].ImportedLook is { Crt: true, KeyframeCount: 0 } &&
                 settings["minidv"].ImportedLook == null && window.BasicLooks.IsEnabled,
                 "Three unchanged NTSCRT presets can be selected consecutively and switched back to a Tape & Tube look");
+            window.ReceptionEnabled.IsChecked = true;
+            window.PalEnabled.IsChecked = true;
+            var connection = window.ReceptionControls.Children.OfType<ComboBox>().Single();
+            connection.SelectedItem = connection.Items.OfType<ComboBoxItem>().Single(item =>
+                item.Tag is AnalogCondition { Name: "RF, typical" });
+            var received = window.Settings();
+            check(received.Pal != null && received.Analog is { Reception: true, Vcr: true } &&
+                received.Analog.Values["rf"] == 1 && received.Analog.Values["rf_smear"] == 0.5,
+                "The Expert connection picker enables upstream RF settings without changing PAL or VCR");
+            connection = window.ReceptionControls.Children.OfType<ComboBox>().Single();
+            connection.SelectedItem = connection.Items.OfType<ComboBoxItem>().Single(item =>
+                item.Tag is AnalogCondition { Name: "Direct" });
+            check(window.Settings().Analog is { Reception: true, Vcr: true } direct && direct.Values["rf"] == 0,
+                "The Expert direct connection disables RF and preserves the other analog stages");
             return settings;
         }
         finally
@@ -194,11 +421,40 @@ public partial class MainWindow
             window._debounce.Stop();
             await window.Render();
             window.PreviewAudioChoice.IsChecked = true;
+            window.SoundProcessingChoice.IsChecked = true;
             window.TogglePlayback(window, new RoutedEventArgs());
+            var previousMode = window.WorkspaceModeSwitch.IsChecked;
+            var previousModeChanged = window._workspaceModeChanged;
+            var previousTab = window.WorkspaceTabs.SelectedItem;
+            window.WorkspaceModeSwitch.IsChecked = false;
+            window.WorkspaceTabs.SelectedItem = window.BasicTab;
+            var modeSwitch = (System.Windows.Automation.Provider.IToggleProvider)
+                new System.Windows.Automation.Peers.ToggleButtonAutomationPeer(window.WorkspaceModeSwitch);
+            var lookBeforeSwitch = window.CaptureLook(includeGeometry: true).ToJson();
+            var audioBeforeSwitch = window._previewAudio;
+            modeSwitch.Toggle();
+            check(window.WorkspaceTabs.SelectedItem == window.ExpertEffectsTab &&
+                Equals(window.WorkspaceModeSwitch.Content, Application.Current.Resources["WorkspaceExpertLabel"]),
+                "One toggle action opens Expert and shows its current mode");
+            window.WorkspaceTabs.SelectedItem = window.OutputTab;
+            modeSwitch.Toggle();
+            check(window.WorkspaceTabs.SelectedItem == window.OutputTab &&
+                Equals(window.WorkspaceModeSwitch.Content, Application.Current.Resources["WorkspaceBasicLabel"]),
+                "Switching back shows Basic and keeps the output tab selected");
+            check(window._playing && window._playClock.IsRunning && window._frameIndex == 2 && audioBeforeSwitch != null &&
+                ReferenceEquals(window._previewAudio, audioBeforeSwitch) &&
+                lookBeforeSwitch == window.CaptureLook(includeGeometry: true).ToJson(),
+                "Changing workspace mode retains the current look, frame and running playback with audio");
+            window.WorkspaceModeSwitch.IsChecked = previousMode;
+            window.WorkspaceTabs.SelectedItem = previousTab;
+            window._workspaceModeChanged = previousModeChanged;
             foreach (var (effect, change) in new (string, Action)[]
             {
                 ("film", () => window.FilmCaptureChoice.SelectedIndex = 1),
                 ("screen", () => window.HistoricalDisplayChoice.SelectedIndex = (int)HistoricalDisplay.None),
+                ("PAL", () => SelectLook("pal-television")),
+                ("weak PAL", () => SelectLook("pal-weak-reception")),
+                ("VHS", () => SelectLook("used-vhs")),
                 ("Basic look", () => SelectLook("baird-30")),
                 ("Screen Loop preset", () =>
                 {
@@ -215,7 +471,26 @@ public partial class MainWindow
                 await window.Render();
                 check(window._playing && window._playClock.IsRunning && window._previewAudio is { } restarted &&
                     !ReferenceEquals(restarted, audio), $"Changing {effect} restarts audio with the newly displayed frame");
+                var expectedSound = effect switch
+                {
+                    "PAL" => SoundSettings.Television,
+                    "weak PAL" => SoundSettings.WeakReception,
+                    "VHS" => SoundSettings.Vhs,
+                    _ => null
+                };
+                if (expectedSound != null)
+                    check(window.Settings(preview: false).Sound == expectedSound,
+                        $"Basic {effect} selects the matching audio for preview and export");
             }
+            window.SoundProfileChoice.SelectedIndex = SoundTelevision;
+            window.SoundProfileChoice.SelectedIndex = SoundCustom;
+            check(window.ActiveSound() == SoundSettings.Television, "Expert custom sound starts with the selected profile");
+            window.SoundHighCutChoice.Value = 5200;
+            check(window.ActiveSound()?.HighCutHz == 5200, "Expert sound adjustments are applied during playback");
+            window.SoundProcessingChoice.IsChecked = false;
+            check(window._playing && window._frameIndex == 2 && window.ActiveSound() == null &&
+                window.SelectedSound(SoundCustom)?.HighCutHz == 5200, "Sound bypass leaves playback and custom values intact");
+            window.SoundProcessingChoice.IsChecked = true;
             var start = System.Diagnostics.Stopwatch.StartNew();
             while (window._previewAudio is { Failed: false } clockAudio && clockAudio.Elapsed < 0.18 && start.Elapsed.TotalSeconds < 2)
                 await Task.Delay(20, token);
@@ -244,7 +519,7 @@ public partial class MainWindow
             try
             {
                 check(window._ready && new[] { window.DigitalEnabled, window.NtscEnabled, window.VcrEnabled,
-                    window.ReceptionEnabled, window.CrtEnabled, window.ScreenLoopEnabled }.All(toggle => toggle.IsChecked == false),
+                    window.ReceptionEnabled, window.CrtEnabled, window.ScreenLoopEnabled, window.PalEnabled }.All(toggle => toggle.IsChecked == false),
                     "The effects workspace initializes with every effect off");
                 check(!window.NtscControls.IsEnabled && !window.ShaderChoice.IsEnabled && !window.DigitalControls.IsEnabled
                     && !window.VcrControls.IsEnabled && !window.ReceptionControls.IsEnabled && !window.ScreenLoopSettingsPanel.IsEnabled

@@ -10,8 +10,8 @@ internal static class AnalogSmoke
     {
         static bool SamePixels(byte[] a, byte[] b) => a.AsSpan().SequenceEqual(b);
         var catalog = AnalogCatalog.Current;
-        check(catalog.Parameters.Length == 30 && catalog.Tapes.Length == 8 && catalog.Decks.Length == 5,
-            "Upstream catalog exposes all 30 controls and thirteen VCR conditions");
+        check(catalog.Parameters.Length == 36 && catalog.Tapes.Length == 8 && catalog.Decks.Length == 5 && catalog.Connections.Length == 4,
+            "Upstream catalog exposes all 36 controls, thirteen VCR conditions and four TV connections");
         var values = catalog.Defaults();
         foreach (var (key, value) in catalog.Tapes.Single(c => c.Name == "Moldy").Values) values[key] = value;
         foreach (var (key, value) in catalog.Decks.Single(c => c.Name == "Dirty heads").Values) values[key] = value;
@@ -77,6 +77,12 @@ internal static class AnalogSmoke
         var loaded = LookPreset.Parse(JsonSerializer.Serialize(preset), ["crt-easymode"]);
         check(loaded.Analog is { Vcr: true, Reception: true } && values.OrderBy(p => p.Key).SequenceEqual(loaded.Analog.Values.OrderBy(p => p.Key)),
             "Preset format 3 round-trips both switches and all stage parameters");
+        var legacy = values.Where(p => p.Key != "rf" && !p.Key.StartsWith("rf_", StringComparison.Ordinal))
+            .ToDictionary(p => p.Key, p => p.Value);
+        var restored = LookPreset.Parse((preset with { Analog = analog with { Values = legacy } }).ToJson(), ["crt-easymode"]);
+        check(restored.Analog?.Values["rf"] == 0 && restored.Analog.Values["rf_color"] == 1 &&
+            restored.Analog.Values["signal_strength"] == values["signal_strength"],
+            "Pre-RF presets use direct input and retain their reception settings");
         try
         {
             LookPreset.Parse(JsonSerializer.Serialize(preset with { Version = 2 }), ["crt-easymode"]);

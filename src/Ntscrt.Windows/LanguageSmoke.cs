@@ -123,7 +123,8 @@ internal static class LanguageSmoke
         var analog = AnalogCatalog.Current;
         var screenLoop = ScreenLoopCatalog.Current;
         var keys = analog.Parameters.SelectMany(p => new[] { p.Label, p.Section, p.Help }.Concat(p.Choices))
-            .Concat(analog.Tapes.Concat(analog.Decks).SelectMany(p => new[] { p.Name, p.Help }))
+            .Concat(analog.Tapes.Concat(analog.Decks).Concat(analog.Connections).SelectMany(p => new[] { p.Name, p.Help }))
+            .Concat(["Connection", "RF color"])
             .Concat(screenLoop.Parameters.SelectMany(p => new[] { p.Label, p.Help }))
             .Concat(screenLoop.Presets.Select(p => p.Name))
             .Concat(DigitalCatalog.Looks.Select(p => p.Name))

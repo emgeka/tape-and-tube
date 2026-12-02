@@ -32,7 +32,7 @@ fn time_at(frame: i64, count: u32) -> f64 {
 impl ImportedLook {
     pub fn new(json: &str, picture: (u32, u32), shaders: &Path, frames: u32) -> Result<Self> {
         let mut look = Look::parse(json)?;
-        ensure!((1..=3).contains(&look.version) && look.raw.contains_key("downscale"), "Unsupported NTSCRT look format");
+        ensure!((1..=4).contains(&look.version) && look.raw.contains_key("downscale"), "Unsupported NTSCRT look format");
         ensure!(!look.raw.contains_key("crop"), "This NTSCRT look requires source cropping");
         ensure!(look.unported().is_empty(), "Unknown NTSCRT downscale method");
         ensure!(look.keys.len() <= 1000 && look.keys.iter().all(|k| (0.0..=1.0).contains(&k.t)), "Invalid NTSCRT timeline");

@@ -1,10 +1,12 @@
-# Tape & Tube — Windows beta
+# Tape & Tube — Windows
 
 **Windows adaptation of [NTSCRT](https://github.com/finnmckenty/NTSCRT) by Finn McKenty.** The original macOS project is the starting point for the concept, signal chain and workflow; this Windows implementation covers its core NTSC/VHS and CRT stages with newly written application/host code.
 
-**Version 0.1.0-beta.5 — unsigned Windows beta.**
+**Version 0.1.0 — unsigned Windows installer.**
 
-![Tape & Tube with a synthetic original/output video comparison](docs/screenshot.jpg)
+![Tape & Tube with the original clip beside the Kinetoscope look](docs/screenshot.jpg)
+
+Screenshot footage: [Mixkit clip #33901](https://mixkit.co/free-stock-video/silhouettes-of-two-dancers-under-smoke-and-colored-lights-33901/) under the [Mixkit Stock Video Free License](https://mixkit.co/license/modal/videoFree/).
 
 ## Start
 
@@ -14,7 +16,7 @@ The reference librashader binary also imports Microsoft Visual C++ runtime DLLs 
 
 Select **Testbild** to try the effects immediately. Use **Bild öffnen…** or **Video öffnen…** for your own material. The interface supports ten selectable languages; see Language below.
 
-Choose **Basic** for the Looks library or **Expert** for individual effects and animation controls. **Preset laden…** opens the bundled NTSCRT preset folder on first use. **Screen-Loop-Preset laden…** opens the separate Screen Loop folder.
+Open **Looks** in either **Basic** or **Expert**. Expert also provides individual effects and animation controls. Use **Import look…** under **My Looks** to keep a Tape & Tube JSON preset in the library. **Screen-Loop-Preset laden…** opens the separate Screen Loop folder.
 
 **Komponenten & Credits** identifies the external projects and their responsibilities, tested reference versions, licenses, source links and actual loaded paths. Personal overrides belong in `components.local.json`; the shared `components.json` documents defaults. You can point to other compatible libraries, another shader collection and additional shader presets without modifying application code. See the source README for the options and ABI requirements.
 
@@ -22,11 +24,11 @@ Choose **Basic** for the Looks library or **Expert** for individual effects and 
 
 Video preview and MP4, MOV, WebM or animated GIF export require **FFmpeg** and **ffprobe**. Use an existing installation on PATH or place `ffmpeg.exe` and `ffprobe.exe` in `runtime/media/`. `TAPETUBE_FFMPEG` and `TAPETUBE_FFPROBE` can also point to these executables.
 
-Still-image processing works without FFmpeg. WebP export requires `libwebp`. Enable **Preview audio** in the player to hear the source during playback. MP4, MOV and WebM exports include the first audio track from the original video when present.
+Still-image processing works without FFmpeg. WebP export requires `libwebp`. Enable **Preview audio** in the player to hear the source during playback. MP4, MOV and WebM exports include the first audio track from the original video when present. Enable **Sound processing** to apply the look’s sound profile or choose one in Expert.
 
 ## Output size
 
-Use **Ausgabe** next to the save buttons to open the output settings. Choose automatic, 720p, 1080p, 4K or custom dimensions. **Einpassen** preserves the whole image with black borders. **Ausfüllen** fills the output with a centered crop. MP4 can pad odd dimensions by one pixel. Animated GIF has separate width and frame rate settings.
+Use **Ausgabe** next to the save buttons to open the output settings. Match the source or preview, choose a portrait or landscape preset, or enter custom dimensions. **Einpassen** preserves the whole image with black borders. **Ausfüllen** fills the output with a centered crop. MP4 can pad odd dimensions by one pixel. Animated GIF has separate width and frame rate settings.
 
 Choose the side-by-side mode under **Compare** to view the full source beside the processed result. Enable **Export comparison video** in the output settings to save that layout. The chosen dimensions apply to the whole comparison.
 
@@ -36,7 +38,7 @@ Choose the side-by-side mode under **Compare** to view the full source beside th
 - 4K effects may be slower than real time; video export renders every frame.
 - Variable frame rates are normalized to the preview frame rate.
 - Supported HDR sources are tone-mapped to SDR. Export remains SDR.
-- Unsigned beta. Release/Beta update notices can be checked automatically at startup; the user opens the download page and installs updates manually. Disable automatic checking under Updates if desired.
+- Release and Beta update notices can be checked automatically at startup. Open the download page to install updates manually. Automatic checking is configurable under Updates.
 
 ## Licensing and review status
 
@@ -44,7 +46,7 @@ Our original code is **GPL-3.0-only** (`LICENSE`, `COPYRIGHT.md`). Included thir
 
 This bundle retains all seven selected CRT presets, unchanged shader files and original notices. Some upstream scopes are not explicitly documented, particularly Glow. The project owner accepts these transparent uncertainties following upstream practice; individual retrospective confirmations are not a release prerequisite. See `licenses/SHADER_LICENSE_REVIEW.md` and `assets/slang-shaders-selected/asset-manifest.json`. Third-party licenses are unchanged. Remaining library notice gaps are listed in `licenses/README.md`; the native dependency inventory is not yet complete.
 
-Original application concept and workflow: NTSCRT by Finn McKenty. Signal emulation comes from ntsc-rs; CRT effects come from the RetroArch shader community and run through librashader. Tape & Tube is an independent project, not an official release of those projects.
+The original application concept and workflow come from [NTSCRT by Finn McKenty](https://github.com/finnmckenty/NTSCRT). Signal emulation comes from ntsc-rs. CRT effects come from the RetroArch shader community and run through librashader. Tape & Tube is an independent project.
 
 
 ## Language

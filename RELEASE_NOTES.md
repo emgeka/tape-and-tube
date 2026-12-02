@@ -1,12 +1,12 @@
-# v0.1.0-beta.5 — Tape & Tube for Windows
+# v0.1.0 — Tape & Tube for Windows
 
-Tape & Tube is a Windows adaptation of [NTSCRT](https://github.com/finnmckenty/NTSCRT) by Finn McKenty. This beta adds side-by-side comparison, optional preview audio and more ways to recreate early television.
+Tape & Tube’s first stable Windows release brings early film and television effects to images and video. Try the Kinetoscope peephole, Baird 30-line mechanical TV, British 405-line television and 16 mm kinescope recording. The project builds on [NTSCRT by Finn McKenty](https://github.com/finnmckenty/NTSCRT).
 
-- **Side-by-side comparison.** View the full source beside the processed image or video. Save both views as one clip with the original audio track in MP4, MOV or WebM.
-- **Preview audio and playback.** Enable audio while editing a video. Changing a look or effect during playback resumes from the current position after the preview refreshes.
-- **Early television and film.** Try Baird 30-line, British 405-line and 16 mm kinescope looks. Expert mode lets you combine the historical display and film stages with other effects.
-- **NTSCRT 0.29.2 effects engine.** The update fixes black or striped output with CRT Aperture on large inputs when internal downscaling is disabled. All 44 original looks and five Screen Loop presets remain available in the bundled preset folders.
+- **One look library in Basic and Expert.** Apply built-in looks, fine-tune Tape & Tube effects, and save, export or import personal looks as JSON.
+- **PAL, CRT and matching sound.** Choose clear or weak PAL reception, try the living-room and studio CRT profiles, and optionally apply TV speaker, VHS mono or film sound.
+- **Side-by-side export.** Keep the source size, choose portrait dimensions or set width and height. Show the original and the result in a single video. Export formats include H.264 and HEVC MP4, ProRes MOV and VP9 WebM.
+- **Windows setup and ten app languages.** The per-user installer checks Visual C++ and DirectX. On the same page you can select an existing FFmpeg installation or download a verified copy.
 
-The shared effects engine requires a graphics adapter with compute shader support. Video export and WebP use FFmpeg with the corresponding encoders.
+The Windows x64 installer is unsigned. The matching source archive and SHA-256 checksums accompany it. Video export requires FFmpeg with the corresponding encoders.
 
-Own application and host code are GPL-3.0-only. NTSCRT, ntsc-rs, librashader, the RetroArch shader community and other third-party projects retain their original licenses and credits.
+Tape & Tube’s application and host code are GPL-3.0-only. NTSCRT, ntsc-rs, librashader, the RetroArch shader community and the other upstream projects retain their licenses and credits.

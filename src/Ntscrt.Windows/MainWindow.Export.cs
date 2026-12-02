@@ -50,7 +50,7 @@ public partial class MainWindow
         var dialog = new SaveFileDialog
         {
             Title = Localization.T("Video oder GIF speichern…"),
-            Filter = Localization.T("MP4-Video (H.264 mit Originalton)|*.mp4") + "|MP4 (H.265 / HEVC)|*.mp4|" +
+            Filter = Localization.T("MP4-Video (H.264)|*.mp4") + "|MP4 (H.265 / HEVC)|*.mp4|" +
                 "MOV (ProRes 422)|*.mov|WebM (VP9 / Opus)|*.webm|" + Localization.T("Animiertes GIF|*.gif"),
             AddExtension = true,
             FileName = (Path.GetFileNameWithoutExtension(sourcePath) ?? (InScreenLoop ? "screen-loop" : "animation"))

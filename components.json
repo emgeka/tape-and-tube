@@ -2,6 +2,7 @@
   "shaderRoot": null,
   "coreWorker": null,
   "ntscLibrary": "ntscrt_ntsc.dll",
+  "palLibrary": "tapetube_pal.dll",
   "librashaderLibrary": "librashader.dll",
   "ffmpeg": null,
   "ffprobe": null,

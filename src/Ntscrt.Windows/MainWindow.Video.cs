@@ -38,7 +38,7 @@ public partial class MainWindow
         _playStartFrame = _frameIndex;
         _playClock.Restart();
         if (_video?.Info is { HasAudio: true } info && PreviewAudioChoice.IsChecked == true)
-            _previewAudio = new PreviewAudio(info, _frameIndex, _previousPreviewAudio);
+            _previewAudio = new PreviewAudio(info, _frameIndex, _previousPreviewAudio, ActiveSound());
     }
 
     private void PreviewAudioChanged(object sender, RoutedEventArgs e)
@@ -46,6 +46,11 @@ public partial class MainWindow
         if (!_ready) return;
         if (PreviewAudioChoice.IsChecked == true)
             PreviewAudioChoice.SetResourceReference(ToolTipProperty, "PreviewAudioHint");
+        RefreshPlaybackAudio();
+    }
+
+    private void RefreshPlaybackAudio()
+    {
         if (!_playing) return;
         HoldPlaybackClock();
         if (!_busy && !_debounce.IsEnabled && _completedPreviewVersion == _version) StartPlaybackClock();
@@ -141,6 +146,7 @@ public partial class MainWindow
             cancellation.Token.ThrowIfCancellationRequested();
             _video = next; next = null;
             _source = first; _output = null;
+            RefreshOutputForSource();
             var conversionLabel = _video.Info.ToneMappedToSdr ? " · HDR → SDR" : "";
             Title = $"{Path.GetFileName(path)}{conversionLabel} · Tape & Tube";
             EmptyHint.Visibility = Visibility.Collapsed;
@@ -169,7 +175,7 @@ public partial class MainWindow
         var info = TimelineInfo;
         VideoTransport.Visibility = info == null ? Visibility.Collapsed : Visibility.Visible;
         Mp4LoopOptions.Visibility = _video == null ? Visibility.Collapsed : Visibility.Visible;
-        PreviewAudioChoice.IsEnabled = _video?.Info.HasAudio == true;
+        SoundProcessingChoice.IsEnabled = PreviewAudioChoice.IsEnabled = _video?.Info.HasAudio == true;
         if (info != null)
         {
             _updatingTransport = true;

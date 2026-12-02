@@ -115,13 +115,13 @@ internal static class VideoExporter
         Task<string>? errors = null;
         try
         {
-            var hasAudio = audioCycle != null && await CreateAudioCycleAsync(info, audioCycle, cancellation).ConfigureAwait(false);
+            var hasAudio = audioCycle != null && await CreateAudioCycleAsync(info, audioCycle, settings.Sound, cancellation).ConfigureAwait(false);
             var encodeArgs = new List<string> { "-hide_banner", "-loglevel", "error", "-nostdin", "-y" };
             if (gif == null) encodeArgs.Add("-copyts");
             encodeArgs.AddRange([
                 "-f", "rawvideo", "-pixel_format", "bgra", "-video_size", $"{inputWidth}x{inputHeight}",
                 "-framerate", gif?.Rate ?? info.Rate, "-i", "pipe:0"]);
-            if (gif == null) AddVideoOptions(encodeArgs, info, format, quality, loops, hasAudio ? audioCycle : null);
+            if (gif == null) AddVideoOptions(encodeArgs, info, format, quality, loops, hasAudio ? audioCycle : null, settings.Sound);
             else encodeArgs.AddRange(["-an", "-filter_complex_threads", "1", "-filter_complex",
                 "[0:v]split[image][colors];[colors]palettegen=stats_mode=single:reserve_transparent=0[palette];[image][palette]paletteuse=new=1:dither=bayer:bayer_scale=3",
                 "-fps_mode", "passthrough", "-loop", "0", "-final_delay", gif.FinalDelay.ToString(CultureInfo.InvariantCulture)]);
@@ -208,6 +208,7 @@ internal static class VideoExporter
     }
 
     private const string AudioAlignment = "aresample=async=1:first_pts=0,apad";
+    private static string AudioFilter(SoundSettings? sound) => sound == null ? AudioAlignment : sound.Filter() + ",apad";
 
     private static async Task CheckAdditionalEncodersAsync(VideoInfo info, VideoExportFormat format, CancellationToken cancellation)
     {
@@ -228,7 +229,7 @@ internal static class VideoExporter
         return !string.IsNullOrWhiteSpace(stream);
     }
 
-    private static async Task<bool> CreateAudioCycleAsync(VideoInfo info, string path, CancellationToken cancellation)
+    private static async Task<bool> CreateAudioCycleAsync(VideoInfo info, string path, SoundSettings? sound, CancellationToken cancellation)
     {
         if (!await HasAudioAsync(info, cancellation).ConfigureAwait(false)) return false;
         // Normalize one pass to the video duration before repeating audio. Source containers can have
@@ -236,13 +237,13 @@ internal static class VideoExporter
         await MediaTools.CaptureAsync("ffmpeg", ["-v", "error", "-nostdin", "-y", "-copyts",
             "-itsoffset", (-info.StartTime).ToString("R", CultureInfo.InvariantCulture),
             "-protocol_whitelist", "file,pipe", "-i", info.Path, "-map", "0:a:0",
-            "-af", AudioAlignment, "-ar", "48000", "-c:a", "pcm_s24le", "-rf64", "auto",
+            "-af", AudioFilter(sound), "-ar", "48000", "-c:a", "pcm_s24le", "-rf64", "auto",
             "-t", info.Duration.ToString("R", CultureInfo.InvariantCulture), path], cancellation).ConfigureAwait(false);
         return true;
     }
 
     private static void AddVideoOptions(List<string> args, VideoInfo info, VideoExportFormat format, Mp4Quality quality,
-        int loops, string? audioCycle)
+        int loops, string? audioCycle, SoundSettings? sound)
     {
         var crf = quality switch
         {
@@ -286,7 +287,7 @@ internal static class VideoExporter
                 VideoExportFormat.WebM => ["-c:a", "libopus", "-b:a", "192k"],
                 _ => ["-c:a", "aac", "-b:a", "192k"]
             });
-            args.AddRange(["-af", AudioAlignment]);
+            args.AddRange(["-af", AudioFilter(originalAudio ? sound : null)]);
         }
         args.AddRange(["-t", (checked(info.FrameCount * loops) / info.FramesPerSecond).ToString("R", CultureInfo.InvariantCulture)]);
         if (format != VideoExportFormat.WebM) args.AddRange(["-movflags", "+faststart"]);

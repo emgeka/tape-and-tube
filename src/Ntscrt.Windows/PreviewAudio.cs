@@ -10,6 +10,7 @@ internal sealed class PreviewAudio
     private const int BlockSamples = SampleRate / 50;
     private const int LeadSamples = SampleRate * 60 / 1000;
     private readonly VideoInfo _info;
+    private readonly SoundSettings? _sound;
     private readonly long _startSample, _sampleCount;
     private readonly CancellationTokenSource _stop = new();
     private readonly Task _worker;
@@ -19,9 +20,10 @@ internal sealed class PreviewAudio
     public bool Failed => _failed;
     public double Elapsed => Interlocked.Read(ref _played) / (double)SampleRate;
 
-    public PreviewAudio(VideoInfo info, int startFrame, Task previousPlayback)
+    public PreviewAudio(VideoInfo info, int startFrame, Task previousPlayback, SoundSettings? sound = null)
     {
         _info = info;
+        _sound = sound;
         _startSample = FrameSample(info, startFrame);
         _sampleCount = FrameSample(info, info.FrameCount) - _startSample;
         Present(startFrame);
@@ -41,10 +43,11 @@ internal sealed class PreviewAudio
     internal static long FrameSample(VideoInfo info, int frame) =>
         (long)Math.Round(frame * (double)SampleRate / info.FramesPerSecond);
 
-    internal static Process StartDecoder(VideoInfo info, long startSample, long endSample)
+    internal static Process StartDecoder(VideoInfo info, long startSample, long endSample, SoundSettings? sound = null)
     {
+        var aligned = sound?.Filter() ?? $"aresample={SampleRate}:async=1:first_pts=0";
         var filter = FormattableString.Invariant(
-            $"asetpts=PTS-({info.StartTime:R})/TB,aresample={SampleRate}:async=1:first_pts=0,apad=whole_len={endSample},atrim=start_sample={startSample}:end_sample={endSample},asetpts=PTS-STARTPTS");
+            $"asetpts=PTS-({info.StartTime:R})/TB,{aligned},apad=whole_len={endSample},atrim=start_sample={startSample}:end_sample={endSample},asetpts=PTS-STARTPTS");
         return MediaTools.Start("ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-copyts",
             "-protocol_whitelist", "file,pipe", "-i", info.Path, "-map", "0:a:0", "-vn", "-sn", "-dn",
             "-af", filter, "-ac", "2", "-f", "s16le", "pipe:1"]);
@@ -58,7 +61,7 @@ internal sealed class PreviewAudio
             await previousPlayback.ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             using var output = new WavePreviewOutput(BlockSamples * BlockAlign);
-            using var decoder = StartDecoder(_info, _startSample, _startSample + _sampleCount);
+            using var decoder = StartDecoder(_info, _startSample, _startSample + _sampleCount, _sound);
             using var registration = token.Register(() => MediaTools.Stop(decoder));
             var errors = decoder.StandardError.ReadToEndAsync();
             try

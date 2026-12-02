@@ -125,23 +125,26 @@ public partial class MainWindow
 
     private void ApplyScreenLoopPreset(ScreenLoopPreset preset)
     {
-        var values = ScreenLoopCatalog.Current.Defaults();
-        foreach (var (key, value) in preset.Values) values[key] = value;
-        ScreenLoopCatalog.Current.Validate(values);
+        preset = preset.Normalize();
         _updatingScreenLoop = true;
         try
         {
             if (_video == null) PauseVideo();
-            _screenLoopValues = values;
-            if (preset.Seconds.HasValue) _screenLoopSeconds = preset.Seconds.Value;
+            SetScreenLoopValues(preset);
             ScreenLoopEnabled.IsChecked = true;
             if (_video == null) _frameIndex = 0;
-            BuildScreenLoopControls();
             RefreshTimeline();
         }
         finally { _updatingScreenLoop = false; }
         UpdatePreviewNavigationLayout();
         Schedule();
+    }
+
+    private void SetScreenLoopValues(ScreenLoopPreset preset)
+    {
+        _screenLoopValues = new(preset.Values);
+        if (preset.Seconds.HasValue) _screenLoopSeconds = preset.Seconds.Value;
+        BuildScreenLoopControls();
     }
 
     private void OpenScreenLoopPreset(object sender, RoutedEventArgs e)

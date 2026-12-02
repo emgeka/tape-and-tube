@@ -14,13 +14,18 @@ internal sealed record ScreenLoopPreset(string Kind, int Version, Dictionary<str
     {
         var preset = JsonSerializer.Deserialize<ScreenLoopPreset>(json, CoreWorkerClient.Json)
             ?? throw new InvalidDataException(Localization.T("Ungültiges Screen-Loop-Preset."));
-        if (preset.Kind != PresetKind || preset.Version != 2 || preset.Values == null
-            || (preset.Seconds is double seconds && (!double.IsFinite(seconds) || seconds < 0.5 || seconds > 60)))
+        return preset.Normalize();
+    }
+
+    internal ScreenLoopPreset Normalize()
+    {
+        if (Kind != PresetKind || Version != 2 || Values == null
+            || (Seconds is double seconds && (!double.IsFinite(seconds) || seconds < 0.5 || seconds > 60)))
             throw new InvalidDataException(Localization.T("Ungültiges Screen-Loop-Preset."));
         var values = ScreenLoopCatalog.Current.Defaults();
-        foreach (var (key, value) in preset.Values) values[key] = value;
+        foreach (var (key, value) in Values) values[key] = value;
         ScreenLoopCatalog.Current.Validate(values);
-        return preset with { Values = values };
+        return this with { Values = values };
     }
 }
 

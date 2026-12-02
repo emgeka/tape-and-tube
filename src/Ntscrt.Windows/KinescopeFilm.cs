@@ -22,12 +22,12 @@ internal static class KinescopeFilm
             luma[i] = (byte)((19 * monitor.Pixels[i * 4] + 183 * monitor.Pixels[i * 4 + 1] + 54 * monitor.Pixels[i * 4 + 2]) >> 8);
 
         // Derive the film position and exposure from the picture time so seeking does not alter the effect.
-        var frameSeed = Mix((uint)sampleIndex + 397);
+        var frameSeed = FilmNoise.Hash((uint)sampleIndex + 397);
         var shiftX = sourceRate.HasValue ? (int)(frameSeed % 3) - 1 : 0;
         var shiftY = sourceRate.HasValue ? (int)((frameSeed >> 8) % 3) - 1 : 0;
         var exposure = sourceRate.HasValue ? 0.975 + 0.05 * (frameSeed >> 24) / 255 : 1;
-        var dustX = 4 + (int)(Mix(frameSeed + 1) % (FilmWidth - 8));
-        var dustY = 4 + (int)(Mix(frameSeed + 2) % (FilmHeight - 8));
+        var dustX = 4 + (int)(FilmNoise.Hash(frameSeed + 1) % (FilmWidth - 8));
+        var dustY = 4 + (int)(FilmNoise.Hash(frameSeed + 2) % (FilmHeight - 8));
 
         Parallel.For(0, FilmHeight, new ParallelOptions { CancellationToken = token,
             MaxDegreeOfParallelism = Math.Min(4, Environment.ProcessorCount) }, y =>
@@ -47,7 +47,7 @@ internal static class KinescopeFilm
 
                 var horizontal = 2.0 * (x + 0.5) / FilmWidth - 1;
                 var falloff = 1 - 0.14 * (horizontal * horizontal + vertical * vertical);
-                var grain = (int)(Mix(frameSeed ^ (uint)(y * FilmWidth + x)) >> 28) - 7;
+                var grain = (int)(FilmNoise.Hash(frameSeed ^ (uint)(y * FilmWidth + x)) >> 28) - 7;
                 // The film print lifts the blacks and rolls off tube highlights.
                 var level = (17 + 220 * signal - 23 * signal * signal) * exposure * falloff + grain;
                 if (frameSeed % 4 == 0 && Math.Abs(y - dustY) + Math.Abs(x - dustX) < 2) level *= 0.56;
@@ -57,12 +57,5 @@ internal static class KinescopeFilm
             }
         });
         return new(OutputComposer.Compose(monitor, layout), []);
-    }
-
-    private static uint Mix(uint value)
-    {
-        value = unchecked((value ^ (value >> 16)) * 0x7feb352dU);
-        value = unchecked((value ^ (value >> 15)) * 0x846ca68bU);
-        return value ^ (value >> 16);
     }
 }

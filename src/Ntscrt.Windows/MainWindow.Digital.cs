@@ -12,7 +12,8 @@ public partial class MainWindow
     private string? SelectedDownscaleMethod => DownscaleMethodChoice.SelectedValue as string;
     private bool? SelectedDownscaleEnabled => DownscaleEnabledChoice.SelectedIndex switch
     { 1 => true, 2 => false, _ => null };
-    private string OwnRenderer => InScreenLoop || OwnAnimationEnabled || SelectedDownscaleMethod != null || SelectedDownscaleEnabled.HasValue
+    private string OwnRenderer => PalEnabled.IsChecked == true || InScreenLoop || OwnAnimationEnabled ||
+        SelectedDownscaleMethod != null || SelectedDownscaleEnabled.HasValue
         ? DigitalCatalog.Profile : _renderer;
 
     private void DownscaleEnabledChanged(object sender, SelectionChangedEventArgs e)

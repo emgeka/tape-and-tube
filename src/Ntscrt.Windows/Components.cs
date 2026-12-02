@@ -77,6 +77,7 @@ internal static class Components
         NativeLibrary.SetDllImportResolver(typeof(Components).Assembly, (name, assembly, searchPath) => name switch
         {
             "ntscrt_ntsc.dll" => Load("ntscLibrary", "TAPETUBE_NTSC_LIBRARY", name),
+            PalSignal.Library => Load(PalSignal.ComponentKey, PalSignal.EnvironmentKey, name),
             "librashader.dll" => Load("librashaderLibrary", "TAPETUBE_LIBRASHADER_LIBRARY", name),
             _ => 0
         });

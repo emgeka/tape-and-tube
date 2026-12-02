@@ -3,6 +3,11 @@
     "repository": "https://github.com/ntsc-rs/ntsc-rs",
     "revision": "add90f5bf1bf7e3c573e4e945a16f44a82941b51"
   },
+  "PAL-CRT": {
+    "repository": "https://github.com/LMP88959/PAL-CRT",
+    "revision": "ec7d53b4d7d77e8d5a2eccc144bd68184b10f879",
+    "license": "LicenseRef-PAL-CRT"
+  },
   "librashader": {
     "repository": "https://github.com/SnowflakePowered/librashader",
     "release": "librashader-v0.12.0",

@@ -95,6 +95,7 @@ public partial class MainWindow
         var credits = new StackPanel();
         credits.Children.Add(new TextBlock { Text = Localization.T("Danksagungen"), FontSize = 17, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 8) });
         AddSource(credits, "https://github.com/ntsc-rs/ntsc-rs", "ntsc-rs");
+        AddSource(credits, PalSignal.Repository, "PAL-CRT · EMMIR");
         AddSource(credits, "https://github.com/libretro/slang-shaders", Localization.T("RetroArch-Shader und ihre Autoren · CRT-Bild, Masken, Scanlines und Glow"));
         AddSource(credits, LibrashaderSource, "librashader");
         AddSource(credits, "https://ffmpeg.org/", "FFmpeg");
@@ -125,6 +126,7 @@ public partial class MainWindow
         var metadata = File.Exists(metadataPath) ? JsonNode.Parse(File.ReadAllText(metadataPath)) : null;
         ComponentLocation worker = LocateComponent(() => (EffectPipeline.WorkerPath, _pipeline.GraphicsAdapter.Name != null));
         ComponentLocation ntsc = LocateComponent(() => Components.NativeLocation("ntscLibrary", "TAPETUBE_NTSC_LIBRARY", "ntscrt_ntsc.dll"));
+        ComponentLocation pal = LocateComponent(() => Components.NativeLocation(PalSignal.ComponentKey, PalSignal.EnvironmentKey, PalSignal.Library));
         ComponentLocation dx11 = LocateComponent(() => Components.NativeLocation("librashaderLibrary", "TAPETUBE_LIBRASHADER_LIBRARY", "librashader.dll"));
         ComponentLocation shaders = LocateComponent(() => (Paths.ShaderRoot, false), directory: true);
 
@@ -153,6 +155,8 @@ public partial class MainWindow
             "Copyright (c) 2026 Finn McKenty · host-lifecycle.patch", reference: true);
         Add("ntsc-rs", "NTSC-/VHS-Signalverarbeitung", metadata?["ntsc-rs"]?["revision"]?.ToString(),
             "MIT OR ISC OR Apache-2.0", "https://github.com/ntsc-rs/ntsc-rs", ntsc, reference: true);
+        Add("PAL-CRT · EMMIR", "PAL-Farbsignal und Dekodierung", metadata?["PAL-CRT"]?["revision"]?.ToString(),
+            "LicenseRef-PAL-CRT", PalSignal.Repository, pal, "licenses/PAL-CRT-LICENSE.txt", reference: true);
         Add("librashader · Direct3D 11", "RetroArch-Shader ausführen", metadata?["librashader"]?["release"]?.ToString(),
             "MPL-2.0", LibrashaderSource, dx11, reference: true);
         Add("librashader · wgpu", "RetroArch-Shader ausführen", "76462c030b75c4f2d56e5386c3d4d7d1128318b8",
